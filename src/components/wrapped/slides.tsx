@@ -650,71 +650,66 @@ function SummarySlide({ replay }: SlideProps) {
       </motion.div>
       
       <motion.div
-        className="relative z-10"
+        className="relative z-10 mx-auto w-full max-w-[330px]"
         initial={{ opacity: 0, y: 40, rotate: 3 }}
         animate={{ opacity: 1, y: 0, rotate: 0 }}
         transition={{ duration: 0.7, ease: EASE }}
       >
-        
-        <div
-  ref={cardRef}
-  data-testid="summary-card"
-  className="rounded-3xl border border-white/15 bg-ink/88 p-5 text-cream backdrop-blur-md"
->
-          <div className="flex items-center justify-between text-xs font-extrabold uppercase tracking-widest">
+        <div ref={cardRef} data-testid="summary-card" className="rounded-3xl bg-ink p-4 text-cream">
+          <div className="flex items-center justify-between text-[11px] font-extrabold uppercase tracking-widest">
             <span className="text-baby-blue">{year} Wrapped</span>
             <span className="text-soft-pink">{name} Edition</span>
           </div>
 
-          <div className="mt-4 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4">
-            <img src={song.cover} alt="" className="size-20 rounded-xl object-cover" />
+          <div className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
+            <img src={song.cover} alt="" className="size-16 rounded-xl object-cover" />
             <div className="min-w-0">
-              <p className="text-[0.65rem] font-extrabold uppercase tracking-widest text-cream/60">
+              <p className="text-[0.6rem] font-extrabold uppercase tracking-widest text-cream/60">
                 Top song
               </p>
-              <p className="font-display text-lg font-extrabold leading-tight">{song.title}</p>
-              <p className="text-sm font-semibold text-cream/70">{song.artist}</p>
+              <p className="font-display text-base font-extrabold leading-tight">{song.title}</p>
+              <p className="text-xs font-semibold text-cream/70">{song.artist}</p>
             </div>
           </div>
 
-          <div className="mt-4">
-            <p className="text-[0.65rem] font-extrabold uppercase tracking-widest text-cream/60">
+          <div className="mt-3">
+            <p className="text-[0.6rem] font-extrabold uppercase tracking-widest text-cream/60">
               Top date
             </p>
-            <p className="text-lg font-extrabold leading-tight">{topDates[0]}</p>
+            <p className="text-base font-extrabold leading-tight">{topDates[0]}</p>
           </div>
 
-          <div className="mt-3 grid grid-cols-2 gap-2.5">
-            <div className="rounded-2xl border border-pink-300/30 bg-pink-300/10 p-3 text-left">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-pink-200/80">
+          <div className="mt-2.5 grid grid-cols-2 gap-2">
+            <div className="rounded-2xl border border-pink-300/30 bg-pink-300/10 p-2.5 text-left">
+              <p className="text-[9px] font-bold uppercase tracking-widest text-pink-200/80">
                 {RELATIONSHIP_MILESTONES.officiallyDating.label}
               </p>
-              <p className="mt-1 font-sans text-lg font-black leading-none tracking-tight text-pink-200 tabular-nums [text-shadow:0_2px_12px_rgba(249,168,212,0.4)]">
+              <p className="mt-1 font-sans text-base font-black leading-none tracking-tight text-pink-200 tabular-nums [text-shadow:0_2px_12px_rgba(249,168,212,0.4)]">
                 {datingMinutes.toLocaleString()}
               </p>
-              <p className="mt-0.5 text-[10px] font-extrabold uppercase tracking-wider text-cream/70">
+              <p className="mt-0.5 text-[9px] font-extrabold uppercase tracking-wider text-cream/70">
                 minutes
               </p>
             </div>
 
-            <div className="rounded-2xl border border-sky-300/30 bg-sky-300/10 p-3 text-left">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-sky-200/80">
+            <div className="rounded-2xl border border-sky-300/30 bg-sky-300/10 p-2.5 text-left">
+              <p className="text-[9px] font-bold uppercase tracking-widest text-sky-200/80">
                 {RELATIONSHIP_MILESTONES.firstMet.label}
               </p>
-              <p className="mt-1 font-sans text-lg font-black leading-none tracking-tight text-sky-200 tabular-nums [text-shadow:0_2px_12px_rgba(147,197,253,0.4)]">
+              <p className="mt-1 font-sans text-base font-black leading-none tracking-tight text-sky-200 tabular-nums [text-shadow:0_2px_12px_rgba(147,197,253,0.4)]">
                 {firstMetMinutes.toLocaleString()}
               </p>
-              <p className="mt-0.5 text-[10px] font-extrabold uppercase tracking-wider text-cream/70">
+              <p className="mt-0.5 text-[9px] font-extrabold uppercase tracking-wider text-cream/70">
                 minutes
               </p>
             </div>
           </div>
 
-          <div className="mt-4 rounded-2xl bg-soft-pink p-4 text-ink">
-            <p className="whitespace-pre-line text-[0.95rem] font-bold leading-snug">
+          <div className="mt-3 rounded-2xl bg-soft-pink p-3.5 text-ink">
+            <p className="whitespace-pre-line text-[0.875rem] font-bold leading-snug">
               {summary.loveNote}
             </p>
-            <p className="mt-2 text-sm font-extrabold">{summary.signature}</p>
+            <p className="mt-2 text-xs font-extrabold">{summary.signature}</p>
           </div>
         </div>
       </motion.div>
