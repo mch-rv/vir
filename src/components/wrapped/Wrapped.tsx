@@ -1,0 +1,191 @@
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type PointerEvent,
+} from "react";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { ChevronLeft, ChevronRight, Volume2, VolumeX } from "lucide-react";
+import { CONTENT } from "@/lib/wrapped-content";
+import { SLIDES } from "./slides";
+import { useMusic } from "./use-music";
+
+const slideMotion = {
+  enter: (dir: number) => ({ x: dir > 0 ? "35%" : "-35%", opacity: 0, scale: 0.96 }),
+  center: { x: 0, opacity: 1, scale: 1 },
+  exit: (dir: number) => ({ x: dir > 0 ? "-35%" : "35%", opacity: 0, scale: 0.96 }),
+};
+
+export function Wrapped() {
+  const [[index, dir], setPosition] = useState<[number, number]>([0, 1]);
+  const { playing, setOn, track } = useMusic(CONTENT.musicUrl);
+  const last = SLIDES.length - 1;
+
+  // Slides start their entrance animations in the browser, once the page is ready.
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
+
+  const go = useCallback(
+    (step: number) => setPosition(([i]) => [Math.min(last, Math.max(0, i + step)), step]),
+    [last],
+  );
+  const replay = useCallback(() => setPosition([0, -1]), []);
+
+  // keyboard: ← →
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "ArrowRight") go(1);
+      if (e.key === "ArrowLeft") go(-1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [go]);
+
+  // swipe + tap left/right
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const swiped = useRef(false);
+  const onPointerDown = (e: PointerEvent) => {
+    touchStart.current = { x: e.clientX, y: e.clientY };
+    swiped.current = false;
+  };
+  const onPointerUp = (e: PointerEvent) => {
+    const start = touchStart.current;
+    touchStart.current = null;
+    if (!start) return;
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
+      swiped.current = true;
+      const step = dx < 0 ? 1 : -1;
+      if (index === 0 && step > 0) {
+        setOn(true);
+      }
+      go(step);
+    }
+  };
+const onClick = (e: MouseEvent<HTMLDivElement>) => {
+    if (swiped.current) {
+      swiped.current = false;
+      return;
+    }
+    if ((e.target as HTMLElement).closest("button, a")) return;
+    const box = e.currentTarget.getBoundingClientRect();
+    const step = e.clientX - box.left < box.width * 0.35 ? -1 : 1;
+    if (index === 0 && step > 0) {
+      setOn(true);
+    }
+    go(step);
+  };
+
+  const slide = SLIDES[index] ?? SLIDES[0];
+  if (!slide) return null;
+  const Slide = slide.Component;
+
+  const goNext = useCallback(() => {
+  if (index === 0) {
+    setOn(true);
+  }
+  go(1);
+}, [go, index, setOn]);
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <main className="fixed inset-0 grid h-dvh place-items-center overflow-hidden bg-ink font-sans">
+        <div
+          data-testid="wrapped-stage"
+          data-slide={slide.id}
+          onPointerDown={onPointerDown}
+          onPointerUp={onPointerUp}
+          onClick={onClick}
+          className={`${slide.theme} relative h-full w-full touch-pan-y select-none overflow-hidden bg-slide-bg text-slide-fg transition-colors duration-500 sm:h-[min(100dvh-2rem,56rem)] sm:max-w-[26rem] sm:rounded-[2.25rem]`}
+        >
+          {/* slide */}
+          <AnimatePresence mode="wait" custom={dir}>
+            {ready && (
+              <motion.section
+                key={`${slide.id}-${index}`}
+                custom={dir}
+                variants={slideMotion}
+                initial="enter"
+                animate="center"
+                exit="exit"
+                transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+                className="absolute inset-0 pb-16 pt-[4.75rem]"
+                aria-label={`Slide ${index + 1} of ${SLIDES.length}`}
+              >
+                <Slide
+                  next={() => go(1)}
+                  replay={replay}
+                  musicOn={playing}
+                  setMusic={setOn}
+                  musicTrack={track}
+                />
+              </motion.section>
+            )}
+          </AnimatePresence>
+
+          {/* stories-style progress bars */}
+          <header className="pointer-events-none absolute inset-x-0 top-0 z-20 px-3 pt-3">
+            <div className="flex gap-1">
+              {SLIDES.map((s, i) => (
+                <div key={s.id} className="h-1 flex-1 overflow-hidden rounded-full bg-slide-fg/30">
+                  {i < index && <div className="h-full bg-slide-fg" />}
+                  {i === index && (
+                    <motion.div
+                      className="h-full origin-left bg-slide-fg"
+                      initial={{ scaleX: 0 }}
+                      animate={{ scaleX: 1 }}
+                      transition={{ duration: 0.6, ease: "easeOut" }}
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+            <div className="mt-2.5 flex items-center justify-between">
+              <span className="font-display text-sm font-extrabold tracking-tight">
+                {CONTENT.name}'s Wrapped <span className="text-slide-accent">♥</span>
+              </span>
+              {/* music toggle */}
+              <button
+                type="button"
+                onClick={() => setOn(!playing)}
+                aria-label={playing ? "Mute music" : "Unmute music"}
+                aria-pressed={playing}
+                className="pointer-events-auto grid size-10 place-items-center rounded-full bg-slide-fg/15 backdrop-blur-sm transition-transform hover:scale-110 active:scale-95"
+              >
+                {playing ? <Volume2 className="size-5" /> : <VolumeX className="size-5" />}
+              </button>
+            </div>
+          </header>
+
+          {/* previous / next */}
+          <nav className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex items-center justify-between px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <button
+              type="button"
+              onClick={() => go(-1)}
+              disabled={index === 0}
+              aria-label="Previous slide"
+              className="pointer-events-auto grid size-10 place-items-center rounded-full bg-slide-fg/15 transition-opacity disabled:opacity-0"
+            >
+              <ChevronLeft className="size-5" />
+            </button>
+            <span className="text-xs font-bold tabular-nums text-slide-fg/60">
+              {index + 1} / {SLIDES.length}
+            </span>
+            <button
+              type="button"
+              onClick={goNext}
+              disabled={index === last}
+              aria-label="Next slide"
+              className="pointer-events-auto grid size-10 place-items-center rounded-full bg-slide-fg/15 transition-opacity disabled:opacity-0"
+            >
+              <ChevronRight className="size-5" />
+            </button>
+          </nav>
+        </div>
+      </main>
+    </MotionConfig>
+  );
+}
