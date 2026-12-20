@@ -1,4 +1,3 @@
-/** Saves a file made in the browser. On phones it opens the share sheet ("Save Image"). */
 export function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -11,22 +10,37 @@ export function downloadBlob(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+function isIOSBrowser(): boolean {
+  const ua = navigator.userAgent;
+  const iOSDevice = /iPad|iPhone|iPod/.test(ua);
+  const iPadOSDesktopMode =
+    navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
+  return iOSDevice || iPadOSDesktopMode;
+}
 
-export async function deliverFile(blob: Blob, filename: string) {
-  // 1. Start the local file download first
-  downloadBlob(blob, filename);
+export async function canShareFile(blob: Blob, filename: string): Promise<boolean> {
+  if (typeof navigator.share !== "function" || typeof navigator.canShare !== "function") {
+    return false;
+  }
+  const file = new File([blob], filename, { type: blob.type || "image/png" });
+  return navigator.canShare({ files: [file] });
+}
 
-  // 2. Give Chrome Android / mobile browsers a short window to register the download
-  const file = new File([blob], filename, { type: blob.type });
-  const touch = matchMedia("(pointer: coarse)").matches;
-  if (!touch || !navigator.canShare?.({ files: [file] })) return;
-
-  await wait(350);
-
+export async function shareFile(blob: Blob, filename: string): Promise<boolean> {
+  const file = new File([blob], filename, { type: blob.type || "image/png" });
   try {
     await navigator.share({ files: [file], title: filename });
+    return true;
   } catch (e) {
-    if ((e as DOMException)?.name === "AbortError") return;
+    if ((e as DOMException)?.name === "AbortError") return true;
+    return false;
   }
+}
+
+export async function deliverFile(blob: Blob, filename: string) {
+  if (isIOSBrowser() && (await canShareFile(blob, filename))) {
+    const shared = await shareFile(blob, filename);
+    if (shared) return;
+  }
+  downloadBlob(blob, filename);
 }
