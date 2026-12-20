@@ -677,17 +677,48 @@ function SummarySlide({ replay }: SlideProps) {
         <span className="text-soft-pink">{name} Edition</span>
       </div>
 
-      {/* Song row: slightly smaller cover */}
-      <div className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2.5">
-        <img src={song.cover} alt="" className="size-13 rounded-xl object-cover" />
-        <div className="min-w-0">
-          <p className="text-[0.55rem] font-extrabold uppercase tracking-widest text-cream/60">
-            Top song
-          </p>
-          <p className="font-display text-sm font-extrabold leading-tight">{song.title}</p>
-          <p className="text-[11px] font-semibold text-cream/70">{song.artist}</p>
+     <div className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
+  {/* Sleeve + sliding vinyl */}
+  <div className="relative flex items-center pr-4">
+    {/* Vinyl disc sliding out to the right on mount, then spinning */}
+    <motion.div
+      aria-hidden
+      className="pointer-events-none absolute left-2 top-1/2 z-0 size-12 -translate-y-1/2"
+      initial={{ x: 0, opacity: 0, rotate: 0 }}
+      animate={{ x: 24, opacity: 1, rotate: 360 }}
+      transition={{
+        x: { delay: 0.35, duration: 0.65, ease: EASE },
+        opacity: { delay: 0.3, duration: 0.35, ease: "easeOut" },
+        rotate: { delay: 0.45, duration: 7, repeat: Infinity, ease: "linear" },
+      }}
+    >
+      <div className="relative size-full rounded-full bg-[#111827] shadow-md ring-1 ring-white/15">
+        {/* Grooves */}
+        <div className="absolute inset-[16%] rounded-full border border-white/10" />
+        <div className="absolute inset-[28%] rounded-full border border-white/10" />
+        {/* Center label */}
+        <div className="absolute inset-[34%] flex items-center justify-center rounded-full bg-soft-pink">
+          <div className="size-1.5 rounded-full bg-ink" />
         </div>
       </div>
+    </motion.div>
+
+    {/* Album cover sleeve */}
+    <img
+      src={song.cover}
+      alt=""
+      className="relative z-10 size-13 rounded-xl object-cover shadow-lg ring-1 ring-white/15"
+    />
+  </div>
+
+  <div className="min-w-0">
+    <p className="text-[0.55rem] font-extrabold uppercase tracking-widest text-cream/60">
+      Top song
+    </p>
+    <p className="font-display text-sm font-extrabold leading-tight">{song.title}</p>
+    <p className="text-[11px] font-semibold text-cream/70">{song.artist}</p>
+  </div>
+</div>
 
       {/* Top date */}
       <div className="mt-2">
