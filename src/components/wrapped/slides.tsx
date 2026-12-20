@@ -531,8 +531,8 @@ async function renderCardTo9x16Png(
   drawBlurFlower(ctx, 190, 1620, 185, "rgba(59, 130, 246, 0.58)", "rgba(244, 114, 182, 0.72)");
 
   // Measure card placement first so the title shares exact x & scale
-  const maxW = 1080 - 96;
-  const maxH = 1920 - 340;
+  const maxW = 1080 - 160;
+  const maxH = 1920 - 420;
   const scale = Math.min(maxW / captured.width, maxH / captured.height);
   const drawW = captured.width * scale;
   const drawH = captured.height * scale;
