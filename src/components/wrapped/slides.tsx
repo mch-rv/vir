@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { motion } from "motion/react";
-import { Download, Heart, Pause, Play, RotateCcw, SkipBack, SkipForward } from "lucide-react";
+import { Download, Heart, Pause, Play, RotateCcw, SkipBack, SkipForward, Share2 } from "lucide-react";
 import { CONTENT, RELATIONSHIP_MILESTONES, getMinutesSince } from "@/lib/wrapped-content";
-import { deliverFile } from "@/lib/download";
+import { canShareFile, deliverFile, shareFile } from "@/lib/download";
 import { DualMinutesCounter } from "./DualMinutesCounter";
 import type { MusicTrack } from "./use-music";
 
@@ -598,6 +598,7 @@ function SummarySlide({ replay }: SlideProps) {
 
   const { song, summary, topDates, name, year } = CONTENT;
   const fileName = `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${year}-wrapped-9x16.png`;
+  const [canShare, setCanShare] = useState(false);
 
   useEffect(() => {
     
@@ -618,6 +619,20 @@ function SummarySlide({ replay }: SlideProps) {
       clearTimeout(timer);
     };
   }, [song.title, song.artist, summary.loveNote, topDates, firstMetMinutes, datingMinutes]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (image.status !== "ready") {
+      setCanShare(false);
+      return;
+    }
+    void canShareFile(image.blob, fileName).then((ok) => {
+      if (!cancelled) setCanShare(ok);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [image, fileName]);
 
   return (
     <div className="relative isolate flex h-full flex-col justify-center gap-4 overflow-hidden px-5">
@@ -714,33 +729,45 @@ function SummarySlide({ replay }: SlideProps) {
         </div>
       </motion.div>
 
-<FadeUp delay={0.5} className="relative z-10 grid grid-cols-2 gap-3">
-        <button
-          type="button"
-          disabled={image.status !== "ready"}
-          onClick={() => {
-            if (image.status === "ready") void deliverFile(image.blob, fileName);
-          }}
-          className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-ink px-3 text-[0.8125rem] font-extrabold whitespace-nowrap text-cream transition-transform enabled:hover:scale-105 enabled:active:scale-95 disabled:opacity-60"
-        >
-          <Download className="size-4 shrink-0" />
-          {image.status === "preparing" ? "Preparing…" : "Download Card"}
-        </button>
-        <button
-          type="button"
-          onClick={replay}
-          className="inline-flex h-12 items-center justify-center gap-2 rounded-full border-2 border-ink bg-slide-bg/70 px-3 text-[0.8125rem] font-extrabold whitespace-nowrap text-ink transition-transform hover:scale-105 active:scale-95"
-        >
-          <RotateCcw className="size-4 shrink-0" />
-          Replay Wrapped
-        </button>
-      </FadeUp>
+<FadeUp delay={0.5} className="relative z-10 mx-auto w-full max-w-[330px]">
+        <div className="flex flex-wrap items-center justify-center gap-2.5">
+          <button
+            type="button"
+            disabled={image.status !== "ready"}
+            onClick={() => {
+              if (image.status === "ready") void deliverFile(image.blob, fileName);
+            }}
+            className="inline-flex h-11 min-w-[148px] flex-1 items-center justify-center gap-2 rounded-full bg-ink px-4 text-[0.8125rem] font-extrabold whitespace-nowrap text-cream transition-transform enabled:hover:scale-105 enabled:active:scale-95 disabled:opacity-60"
+          >
+            <Download className="size-4 shrink-0" />
+            {image.status === "preparing" ? "Preparing…" : "Download Card"}
+          </button>
 
-      {image.status === "failed" && (
-        <p className="relative z-10 text-center text-sm font-bold text-ink">
-          The download isn't available on this device — take a screenshot of the card instead.
-        </p>
-      )}
+          {canShare && (
+            <button
+              type="button"
+              disabled={image.status !== "ready"}
+              onClick={() => {
+                if (image.status === "ready") void shareFile(image.blob, fileName);
+              }}
+              aria-label="Share card"
+              className="inline-flex h-11 items-center justify-center gap-1.5 rounded-full border-2 border-ink bg-cream/80 px-4 text-[0.8125rem] font-extrabold whitespace-nowrap text-ink transition-transform enabled:hover:scale-105 enabled:active:scale-95 disabled:opacity-60"
+            >
+              <Share2 className="size-4 shrink-0" />
+              Share
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={replay}
+            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border-2 border-ink px-4 text-[0.8125rem] font-extrabold whitespace-nowrap text-ink transition-transform hover:scale-105 active:scale-95"
+          >
+            <RotateCcw className="size-4 shrink-0" />
+            Replay Wrapped
+          </button>
+        </div>
+      </FadeUp>
     </div>
   );
 }
