@@ -665,110 +665,117 @@ function SummarySlide({ replay }: SlideProps) {
       </motion.div>
       
       <motion.div
-        className="relative z-10 mx-auto w-full max-w-[330px]"
-        initial={{ opacity: 0, y: 40, rotate: 3 }}
-        animate={{ opacity: 1, y: 0, rotate: 0 }}
-        transition={{ duration: 0.7, ease: EASE }}
-      >
-        <div ref={cardRef} data-testid="summary-card" className="rounded-3xl bg-ink p-4 text-cream">
-          <div className="flex items-center justify-between text-[11px] font-extrabold uppercase tracking-widest">
-            <span className="text-baby-blue">{year} Wrapped</span>
-            <span className="text-soft-pink">{name} Edition</span>
-          </div>
+    className="relative z-10 mx-auto w-full max-w-[320px]"
+    initial={{ opacity: 0, y: 40, rotate: 3 }}
+    animate={{ opacity: 1, y: 0, rotate: 0 }}
+    transition={{ duration: 0.7, ease: EASE }}
+  >
+    <div ref={cardRef} data-testid="summary-card" className="rounded-3xl bg-ink p-3.5 text-cream">
+      {/* Header row */}
+      <div className="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-widest">
+        <span className="text-baby-blue">{year} Wrapped</span>
+        <span className="text-soft-pink">{name} Edition</span>
+      </div>
 
-          <div className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
-            <img src={song.cover} alt="" className="size-16 rounded-xl object-cover" />
-            <div className="min-w-0">
-              <p className="text-[0.6rem] font-extrabold uppercase tracking-widest text-cream/60">
-                Top song
-              </p>
-              <p className="font-display text-base font-extrabold leading-tight">{song.title}</p>
-              <p className="text-xs font-semibold text-cream/70">{song.artist}</p>
-            </div>
-          </div>
-
-          <div className="mt-3">
-            <p className="text-[0.6rem] font-extrabold uppercase tracking-widest text-cream/60">
-              Top date
-            </p>
-            <p className="text-base font-extrabold leading-tight">{topDates[0]}</p>
-          </div>
-
-          <div className="mt-2.5 grid grid-cols-2 gap-2">
-            <div className="rounded-2xl border border-pink-300/30 bg-pink-300/10 p-2.5 text-left">
-              <p className="text-[9px] font-bold uppercase tracking-widest text-pink-200/80">
-                {RELATIONSHIP_MILESTONES.officiallyDating.label}
-              </p>
-              <p className="mt-1 font-sans text-base font-black leading-none tracking-tight text-pink-200 tabular-nums [text-shadow:0_2px_12px_rgba(249,168,212,0.4)]">
-                {datingMinutes.toLocaleString()}
-              </p>
-              <p className="mt-0.5 text-[9px] font-extrabold uppercase tracking-wider text-cream/70">
-                minutes
-              </p>
-            </div>
-
-            <div className="rounded-2xl border border-sky-300/30 bg-sky-300/10 p-2.5 text-left">
-              <p className="text-[9px] font-bold uppercase tracking-widest text-sky-200/80">
-                {RELATIONSHIP_MILESTONES.firstMet.label}
-              </p>
-              <p className="mt-1 font-sans text-base font-black leading-none tracking-tight text-sky-200 tabular-nums [text-shadow:0_2px_12px_rgba(147,197,253,0.4)]">
-                {firstMetMinutes.toLocaleString()}
-              </p>
-              <p className="mt-0.5 text-[9px] font-extrabold uppercase tracking-wider text-cream/70">
-                minutes
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-3 rounded-2xl bg-soft-pink p-3.5 text-ink">
-            <p className="whitespace-pre-line text-[0.875rem] font-bold leading-snug">
-              {summary.loveNote}
-            </p>
-            <p className="mt-2 text-xs font-extrabold">{summary.signature}</p>
-          </div>
+      {/* Song row: slightly smaller cover */}
+      <div className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2.5">
+        <img src={song.cover} alt="" className="size-13 rounded-xl object-cover" />
+        <div className="min-w-0">
+          <p className="text-[0.55rem] font-extrabold uppercase tracking-widest text-cream/60">
+            Top song
+          </p>
+          <p className="font-display text-sm font-extrabold leading-tight">{song.title}</p>
+          <p className="text-[11px] font-semibold text-cream/70">{song.artist}</p>
         </div>
-      </motion.div>
+      </div>
 
-<FadeUp delay={0.5} className="relative z-10 mx-auto w-full max-w-[330px]">
-        <div className="flex flex-wrap items-center justify-center gap-2.5">
+      {/* Top date */}
+      <div className="mt-2">
+        <p className="text-[0.55rem] font-extrabold uppercase tracking-widest text-cream/60">
+          Top date
+        </p>
+        <p className="text-sm font-extrabold leading-tight">{topDates[0]}</p>
+      </div>
+
+      {/* Milestones */}
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <div className="rounded-2xl border border-pink-300/30 bg-pink-300/10 p-2 text-left">
+          <p className="text-[8.5px] font-bold uppercase tracking-wider text-pink-200/80">
+            {RELATIONSHIP_MILESTONES.officiallyDating.label}
+          </p>
+          <p className="mt-0.5 font-sans text-sm font-black leading-none tracking-tight text-pink-200 tabular-nums">
+            {datingMinutes.toLocaleString()}
+          </p>
+          <p className="mt-0.5 text-[8.5px] font-extrabold uppercase tracking-wider text-cream/70">
+            minutes
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-sky-300/30 bg-sky-300/10 p-2 text-left">
+          <p className="text-[8.5px] font-bold uppercase tracking-wider text-sky-200/80">
+            {RELATIONSHIP_MILESTONES.firstMet.label}
+          </p>
+          <p className="mt-0.5 font-sans text-sm font-black leading-none tracking-tight text-sky-200 tabular-nums">
+            {firstMetMinutes.toLocaleString()}
+          </p>
+          <p className="mt-0.5 text-[8.5px] font-extrabold uppercase tracking-wider text-cream/70">
+            minutes
+          </p>
+        </div>
+      </div>
+
+      {/* Love note */}
+      <div className="mt-2 rounded-2xl bg-soft-pink p-3 text-ink">
+        <p className="whitespace-pre-line text-[0.8rem] font-bold leading-snug">
+          {summary.loveNote}
+        </p>
+        <p className="mt-1.5 text-[11px] font-extrabold">{summary.signature}</p>
+      </div>
+    </div>
+  </motion.div>
+
+<FadeUp delay={0.5} className="relative z-10 mx-auto w-full max-w-[320px]">
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          disabled={image.status !== "ready"}
+          onClick={() => {
+            if (image.status === "ready") void deliverFile(image.blob, fileName);
+          }}
+          className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-ink px-3 text-xs font-extrabold whitespace-nowrap text-cream transition-transform enabled:hover:scale-105 enabled:active:scale-95 disabled:opacity-60"
+        >
+          <Download className="size-3.5 shrink-0" />
+          {image.status === "preparing" ? "Preparing…" : "Download"}
+        </button>
+
+        {canShare && (
           <button
             type="button"
             disabled={image.status !== "ready"}
             onClick={() => {
-              if (image.status === "ready") void deliverFile(image.blob, fileName);
+              if (image.status === "ready") void shareFile(image.blob, fileName);
             }}
-            className="inline-flex h-11 min-w-[148px] flex-1 items-center justify-center gap-2 rounded-full bg-ink px-4 text-[0.8125rem] font-extrabold whitespace-nowrap text-cream transition-transform enabled:hover:scale-105 enabled:active:scale-95 disabled:opacity-60"
+            aria-label="Share card"
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border-2 border-ink bg-cream/80 px-3.5 text-xs font-extrabold whitespace-nowrap text-ink transition-transform enabled:hover:scale-105 enabled:active:scale-95 disabled:opacity-60"
           >
-            <Download className="size-4 shrink-0" />
-            {image.status === "preparing" ? "Preparing…" : "Download Card"}
+            <Share2 className="size-3.5 shrink-0" />
+            Share
           </button>
+        )}
+      </div>
 
-          {canShare && (
-            <button
-              type="button"
-              disabled={image.status !== "ready"}
-              onClick={() => {
-                if (image.status === "ready") void shareFile(image.blob, fileName);
-              }}
-              aria-label="Share card"
-              className="inline-flex h-11 items-center justify-center gap-1.5 rounded-full border-2 border-ink bg-cream/80 px-4 text-[0.8125rem] font-extrabold whitespace-nowrap text-ink transition-transform enabled:hover:scale-105 enabled:active:scale-95 disabled:opacity-60"
-            >
-              <Share2 className="size-4 shrink-0" />
-              Share
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={replay}
-            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border-2 border-ink px-4 text-[0.8125rem] font-extrabold whitespace-nowrap text-ink transition-transform hover:scale-105 active:scale-95"
-          >
-            <RotateCcw className="size-4 shrink-0" />
-            Replay Wrapped
-          </button>
-        </div>
-      </FadeUp>
+      <button
+        type="button"
+        onClick={replay}
+        className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-full border-2 border-ink px-3 text-xs font-extrabold whitespace-nowrap text-ink transition-transform hover:scale-105 active:scale-95"
+      >
+        <RotateCcw className="size-3.5 shrink-0" />
+        Replay Wrapped
+      </button>
     </div>
+  </FadeUp>
+</div>
   );
 }
 
