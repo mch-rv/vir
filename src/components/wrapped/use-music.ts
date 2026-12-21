@@ -103,11 +103,13 @@ function createFilePlayer(url: string, initialOffsetSec = 0): Player {
   const audio = new Audio(url);
   audio.preload = "metadata";
   audio.loop = true;
+  audio.muted = true;
 
   let graph: AudioGraph | null = null;
   let stopTimer: number | null = null;
   let startOffsetSec = Math.max(0, initialOffsetSec);
   let pendingSeekListener: (() => void) | null = null;
+  let isStarting = false;
 
   const applyOffsetNow = () => {
     if (startOffsetSec <= 0) return;
@@ -137,7 +139,6 @@ function createFilePlayer(url: string, initialOffsetSec = 0): Player {
     }
   };
 
-  // Pre-seek as soon as metadata arrives so duration/UI starts at the offset.
   seekToOffset(startOffsetSec);
 
   const ensureGraph = (): AudioGraph | null => {
@@ -161,12 +162,10 @@ function createFilePlayer(url: string, initialOffsetSec = 0): Player {
     if (!graph) return;
     const { ctx, gain } = graph;
     const now = ctx.currentTime;
+    const safeTarget = Math.max(target, 0.0001);
     gain.gain.cancelScheduledValues(now);
-    gain.gain.setValueAtTime(Math.max(gain.gain.value, 0.0001), now);
-    gain.gain.exponentialRampToValueAtTime(
-      Math.max(target, 0.0001),
-      now + durationSec,
-    );
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(safeTarget, now + durationSec);
   };
 
   const readTrack = (): MusicTrack => ({
@@ -184,22 +183,44 @@ function createFilePlayer(url: string, initialOffsetSec = 0): Player {
         stopTimer = null;
       }
 
+      // Avoid restarting the fade if already playing or mid-start.
+      if (isStarting || (!audio.paused && !audio.muted)) {
+        return;
+      }
+      isStarting = true;
+      audio.muted = true;
+
       const g = ensureGraph();
-      if (g && g.ctx.state === "suspended") {
-        void g.ctx.resume().catch(() => undefined);
-      }
-
       if (g) {
-        g.gain.gain.cancelScheduledValues(g.ctx.currentTime);
-        g.gain.gain.setValueAtTime(0.0001, g.ctx.currentTime);
+        const now = g.ctx.currentTime;
+        g.gain.gain.cancelScheduledValues(now);
+        g.gain.gain.setValueAtTime(0.0001, now);
       }
 
-      void audio.play().then(
-        () => fadeTo(0.7, 1.5),
-        () => undefined,
-      );
+      const beginPlayback = async () => {
+        try {
+          if (g && g.ctx.state === "suspended") {
+            await g.ctx.resume().catch(() => undefined);
+          }
+          if (g) {
+            const now = g.ctx.currentTime;
+            g.gain.gain.cancelScheduledValues(now);
+            g.gain.gain.setValueAtTime(0.0001, now);
+          }
+          await audio.play();
+          audio.muted = false;
+          fadeTo(0.7, 1.5);
+        } catch {
+          audio.muted = false;
+        } finally {
+          isStarting = false;
+        }
+      };
+
+      void beginPlayback();
     },
     stop() {
+      isStarting = false;
       if (stopTimer !== null) {
         window.clearTimeout(stopTimer);
         stopTimer = null;
@@ -209,15 +230,18 @@ function createFilePlayer(url: string, initialOffsetSec = 0): Player {
         fadeTo(0.0001, 0.45);
         stopTimer = window.setTimeout(() => {
           audio.pause();
+          audio.muted = true;
         }, 480);
       } else {
         audio.pause();
+        audio.muted = true;
       }
     },
     setStartOffset(offsetSec: number) {
       seekToOffset(offsetSec);
     },
     dispose() {
+      isStarting = false;
       if (stopTimer !== null) {
         window.clearTimeout(stopTimer);
         stopTimer = null;
