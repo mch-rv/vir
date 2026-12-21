@@ -22,6 +22,18 @@ export function Wrapped() {
   const [[index, dir], setPosition] = useState<[number, number]>([0, 1]);
   const [audioModalOpen, setAudioModalOpen] = useState(true);
 
+  const stageRef = useRef<HTMLDivElement>(null);
+
+const enterFullscreen = useCallback(() => {
+  if (typeof document === "undefined") return;
+  if (document.fullscreenElement) return;
+
+  const target = document.documentElement; // or stageRef.current
+  void target.requestFullscreen?.().catch(() => {
+    // Ignore if blocked by sandboxed iframe or browser policy
+  });
+}, []);
+
   const { playing, setOn, track } = useMusic(
     CONTENT.musicUrl,
     CONTENT.musicStartSec,
@@ -81,7 +93,7 @@ export function Wrapped() {
     setPosition([0, -1]);
   }, []);
 
-  const handleAudioModalDismiss = useCallback(
+    const handleAudioModalDismiss = useCallback(
     (enableMusic = true) => {
       setAudioModalOpen(false);
       setMusic(enableMusic);
@@ -196,6 +208,7 @@ export function Wrapped() {
                 <Slide
                   next={() => go(1)}
                   replay={replay}
+                  onEnterFullscreen={enterFullscreen}
                   musicOn={playing}
                   setMusic={setMusic}
                   musicTrack={track}

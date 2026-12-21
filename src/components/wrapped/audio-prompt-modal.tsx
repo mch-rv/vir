@@ -4,9 +4,19 @@ import { Volume2 } from "lucide-react";
 interface AudioReminderModalProps {
   open: boolean;
   onDismiss: () => void;
+  onEnterFullscreen?: (() => void) | undefined;
 }
 
-export function AudioReminderModal({ open, onDismiss }: AudioReminderModalProps) {
+export function AudioReminderModal({
+  open,
+  onDismiss,
+  onEnterFullscreen,
+}: AudioReminderModalProps) {
+  const handleGotIt = () => {
+    onEnterFullscreen?.();
+    onDismiss();
+  };
+
   return (
     <AnimatePresence>
       {open && (
@@ -46,7 +56,7 @@ export function AudioReminderModal({ open, onDismiss }: AudioReminderModalProps)
 
             <button
               type="button"
-              onClick={onDismiss}
+              onClick={handleGotIt}
               className="mt-5 inline-flex h-10 w-full items-center justify-center rounded-full bg-soft-pink px-4 text-xs font-extrabold text-ink transition-transform hover:scale-[1.02] active:scale-95"
             >
               Got it

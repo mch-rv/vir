@@ -12,6 +12,7 @@ import type { MusicTrack } from "./use-music";
 export type SlideProps = {
   next: () => void;
   replay: () => void;
+  onEnterFullscreen?: () => void;
   musicOn: boolean;
   setMusic: (on: boolean) => void;
   musicTrack?: MusicTrack;
@@ -87,6 +88,7 @@ function Eyebrow({ children }: { children: ReactNode }) {
 function IntroSlide({
   next,
   setMusic,
+  onEnterFullscreen,
   audioModalOpen = true,
   onAudioModalDismiss,
 }: SlideProps) {
@@ -152,10 +154,11 @@ function IntroSlide({
 
       <AudioReminderModal
         open={audioModalOpen}
+        onEnterFullscreen={onEnterFullscreen}
         onDismiss={() => {
           onAudioModalDismiss?.(true);
         }}
-      />
+/>
     </div>
   );
 }
