@@ -21,18 +21,9 @@ const slideMotion = {
 export function Wrapped() {
   const [[index, dir], setPosition] = useState<[number, number]>([0, 1]);
   const [audioModalOpen, setAudioModalOpen] = useState(true);
+  const [introInputLocked, setIntroInputLocked] = useState(false);
 
   const stageRef = useRef<HTMLDivElement>(null);
-
-const enterFullscreen = useCallback(() => {
-  if (typeof document === "undefined") return;
-  if (document.fullscreenElement) return;
-
-  const target = document.documentElement; // or stageRef.current
-  void target.requestFullscreen?.().catch(() => {
-    // Ignore if blocked by sandboxed iframe or browser policy
-  });
-}, []);
 
   const { playing, setOn, track } = useMusic(
     CONTENT.musicUrl,
@@ -41,6 +32,7 @@ const enterFullscreen = useCallback(() => {
   const last = SLIDES.length - 1;
   const isIntroSlide = index === 0;
   const isBlockedByAudioModal = audioModalOpen && isIntroSlide;
+  const isNavBlocked = isBlockedByAudioModal || (isIntroSlide && introInputLocked);
 
   // Track one-time auto-start and explicit user mutes so gestures don't fight manual toggles.
   const hasAutoStarted = useRef(false);
@@ -61,6 +53,33 @@ const enterFullscreen = useCallback(() => {
     setOn(true);
   }, [setOn]);
 
+  const enterFullscreen = useCallback(() => {
+    if (typeof document === "undefined") return;
+
+    const doc = document as Document & {
+      webkitFullscreenElement?: Element | null;
+    };
+    if (document.fullscreenElement || doc.webkitFullscreenElement) return;
+
+    const el = (document.documentElement ?? stageRef.current) as
+      | (HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void })
+      | null;
+    if (!el) return;
+
+    try {
+      const req = el.requestFullscreen ?? el.webkitRequestFullscreen;
+      if (!req) return;
+      const result = req.call(el);
+      if (result && typeof (result as Promise<void>).catch === "function") {
+        void (result as Promise<void>).catch(() => {
+          // Ignore if blocked by browser policy, sandboxed iframe, or user setting
+        });
+      }
+    } catch {
+      // Ignore synchronous fullscreen errors
+    }
+  }, []);
+
   // Slides start their entrance animations in the browser, once the page is ready.
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
@@ -72,28 +91,44 @@ const enterFullscreen = useCallback(() => {
     }
   }, [index]);
 
+  // Block navigation for 5s on Slide 1 after dismissing the audio modal.
+  useEffect(() => {
+    if (!isIntroSlide || audioModalOpen) {
+      setIntroInputLocked(false);
+      return;
+    }
+
+    setIntroInputLocked(true);
+    const timer = window.setTimeout(() => {
+      setIntroInputLocked(false);
+    }, 5000);
+
+    return () => window.clearTimeout(timer);
+  }, [isIntroSlide, audioModalOpen]);
+
   const go = useCallback(
     (step: number) => {
-      if (isBlockedByAudioModal) return;
+      if (isNavBlocked) return;
       setPosition(([i]) => [Math.min(last, Math.max(0, i + step)), step]);
     },
-    [isBlockedByAudioModal, last],
+    [isNavBlocked, last],
   );
 
   const goNext = useCallback(() => {
-    if (isBlockedByAudioModal) return;
+    if (isNavBlocked) return;
     ensureMusicStarted();
     go(1);
-  }, [ensureMusicStarted, go, isBlockedByAudioModal]);
+  }, [ensureMusicStarted, go, isNavBlocked]);
 
   const replay = useCallback(() => {
     hasAutoStarted.current = false;
     userMuted.current = false;
+    setIntroInputLocked(false);
     setAudioModalOpen(true);
     setPosition([0, -1]);
   }, []);
 
-    const handleAudioModalDismiss = useCallback(
+  const handleAudioModalDismiss = useCallback(
     (enableMusic = true) => {
       setAudioModalOpen(false);
       setMusic(enableMusic);
@@ -109,13 +144,13 @@ const enterFullscreen = useCallback(() => {
   }, [index, isBlockedByAudioModal, ensureMusicStarted]);
 
   // First user gesture (tap, click, or key press) unlocks and starts music once,
-  // ignoring interactions while the audio modal is blocking Slide 1.
+  // ignoring interactions while the audio modal or intro lock is active.
   useEffect(() => {
     const isInsideAudioModal = (target: EventTarget | null) =>
       target instanceof Element && Boolean(target.closest("[data-audio-modal]"));
 
     const onFirstGesture = (e: Event) => {
-      if (isBlockedByAudioModal || isInsideAudioModal(e.target)) return;
+      if (isNavBlocked || isInsideAudioModal(e.target)) return;
       ensureMusicStarted();
     };
 
@@ -127,18 +162,18 @@ const enterFullscreen = useCallback(() => {
       window.removeEventListener("pointerdown", onFirstGesture, options);
       window.removeEventListener("keydown", onFirstGesture, options);
     };
-  }, [ensureMusicStarted, isBlockedByAudioModal]);
+  }, [ensureMusicStarted, isNavBlocked]);
 
   // keyboard: ← →
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (isBlockedByAudioModal) return;
+      if (isNavBlocked) return;
       if (e.key === "ArrowRight") go(1);
       if (e.key === "ArrowLeft") go(-1);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [go, isBlockedByAudioModal]);
+  }, [go, isNavBlocked]);
 
   // swipe + tap left/right
   const touchStart = useRef<{ x: number; y: number } | null>(null);
@@ -146,7 +181,7 @@ const enterFullscreen = useCallback(() => {
   const onPointerDown = (e: PointerEvent) => {
     const insideModal =
       e.target instanceof Element && Boolean(e.target.closest("[data-audio-modal]"));
-    if (!insideModal && !isBlockedByAudioModal) {
+    if (!insideModal && !isNavBlocked) {
       ensureMusicStarted();
     }
     touchStart.current = { x: e.clientX, y: e.clientY };
@@ -155,7 +190,7 @@ const enterFullscreen = useCallback(() => {
   const onPointerUp = (e: PointerEvent) => {
     const start = touchStart.current;
     touchStart.current = null;
-    if (!start || isBlockedByAudioModal) return;
+    if (!start || isNavBlocked) return;
     const dx = e.clientX - start.x;
     const dy = e.clientY - start.y;
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
@@ -169,7 +204,7 @@ const enterFullscreen = useCallback(() => {
       swiped.current = false;
       return;
     }
-    if (isBlockedByAudioModal) return;
+    if (isNavBlocked) return;
     if ((e.target as HTMLElement).closest("button, a, [data-audio-modal]")) return;
     const box = e.currentTarget.getBoundingClientRect();
     const step = e.clientX - box.left < box.width * 0.35 ? -1 : 1;
@@ -184,6 +219,7 @@ const enterFullscreen = useCallback(() => {
     <MotionConfig reducedMotion="user">
       <main className="fixed inset-0 grid h-dvh place-items-center overflow-hidden bg-ink font-sans">
         <div
+          ref={stageRef}
           data-testid="wrapped-stage"
           data-slide={slide.id}
           onPointerDown={onPointerDown}
@@ -191,6 +227,22 @@ const enterFullscreen = useCallback(() => {
           onClick={onClick}
           className={`${slide.theme} relative h-full w-full touch-pan-y select-none overflow-hidden bg-slide-bg text-slide-fg transition-colors duration-500 sm:h-[min(100dvh-2rem,56rem)] sm:max-w-[26rem] sm:rounded-[2.25rem]`}
         >
+          <AnimatePresence>
+            {isIntroSlide && introInputLocked && !audioModalOpen && (
+              <motion.div
+                key="intro-input-guard"
+                aria-hidden
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0, pointerEvents: "none" }}
+                transition={{ duration: 0.35, ease: "easeOut" }}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => e.stopPropagation()}
+                className="pointer-events-auto absolute inset-0 z-30"
+              />
+            )}
+          </AnimatePresence>
+
           {/* slide */}
           <AnimatePresence mode="wait" custom={dir}>
             {ready && (
@@ -257,27 +309,39 @@ const enterFullscreen = useCallback(() => {
 
           {/* previous / next */}
           <nav className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex items-center justify-between px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-            <button
+            <motion.button
               type="button"
               onClick={() => go(-1)}
-              disabled={index === 0 || isBlockedByAudioModal}
+              disabled={index === 0 || isNavBlocked}
               aria-label="Previous slide"
-              className="pointer-events-auto grid size-10 place-items-center rounded-full bg-slide-fg/15 transition-opacity disabled:opacity-0"
+              initial={false}
+              animate={{
+                opacity: index === 0 || isNavBlocked ? 0 : 1,
+                scale: index === 0 || isNavBlocked ? 0.85 : 1,
+              }}
+              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+              className="pointer-events-auto grid size-10 place-items-center rounded-full bg-slide-fg/15 hover:scale-110 active:scale-95 disabled:pointer-events-none"
             >
               <ChevronLeft className="size-5" />
-            </button>
+            </motion.button>
             <span className="text-xs font-bold tabular-nums text-slide-fg/60">
               {index + 1} / {SLIDES.length}
             </span>
-            <button
+            <motion.button
               type="button"
               onClick={goNext}
-              disabled={index === last || isBlockedByAudioModal}
+              disabled={index === last || isNavBlocked}
               aria-label="Next slide"
-              className="pointer-events-auto grid size-10 place-items-center rounded-full bg-slide-fg/15 transition-opacity disabled:opacity-0"
+              initial={false}
+              animate={{
+                opacity: index === last || isNavBlocked ? 0 : 1,
+                scale: index === last || isNavBlocked ? 0.85 : 1,
+              }}
+              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+              className="pointer-events-auto grid size-10 place-items-center rounded-full bg-slide-fg/15 hover:scale-110 active:scale-95 disabled:pointer-events-none"
             >
               <ChevronRight className="size-5" />
-            </button>
+            </motion.button>
           </nav>
         </div>
       </main>

@@ -92,6 +92,21 @@ function IntroSlide({
   audioModalOpen = true,
   onAudioModalDismiss,
 }: SlideProps) {
+  const [ctaReady, setCtaReady] = useState(false);
+
+  useEffect(() => {
+    if (audioModalOpen) {
+      setCtaReady(false);
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      setCtaReady(true);
+    }, 5200); // 200ms after Wrapped's 5000ms input lock clears
+
+    return () => window.clearTimeout(timer);
+  }, [audioModalOpen]);
+
   return (
     <div className="relative flex h-full flex-col justify-end px-6 pb-6">
       {/* Background shapes keep animating softly behind the modal */}
@@ -136,28 +151,42 @@ function IntroSlide({
             {CONTENT.intro.question}
           </FadeUp>
 
-          <FadeUp delay={5} className="mt-7">
+          {/* Always rendered so its height (mt-7 + h-14) stays reserved — no layout jump */}
+          <motion.div
+            initial={false}
+            animate={{
+              opacity: ctaReady ? 1 : 0,
+              y: ctaReady ? 0 : 18,
+              scale: ctaReady ? 1 : 0.94,
+            }}
+            transition={{ duration: 0.55, ease: EASE }}
+            aria-hidden={!ctaReady}
+            className="mt-7 h-14"
+          >
             <button
               type="button"
+              disabled={!ctaReady}
+              tabIndex={ctaReady ? 0 : -1}
               onClick={() => {
+                setMusic(true);
                 next();
               }}
-              className="inline-flex h-14 items-center gap-2 rounded-full bg-slide-pop px-9 font-display text-lg font-extrabold text-ink transition-transform hover:scale-105 active:scale-95"
+              className="inline-flex h-14 items-center gap-2 rounded-full bg-slide-pop px-9 font-display text-lg font-extrabold text-ink transition-transform duration-200 hover:scale-105 active:scale-95 disabled:pointer-events-none"
             >
               {CONTENT.intro.button}
               <Heart className="size-5 fill-current" />
             </button>
-          </FadeUp>
+          </motion.div>
         </div>
       )}
 
       <AudioReminderModal
         open={audioModalOpen}
-        onEnterFullscreen={onEnterFullscreen}
+        {...(onEnterFullscreen ? { onEnterFullscreen } : {})}
         onDismiss={() => {
           onAudioModalDismiss?.(true);
         }}
-/>
+      />
     </div>
   );
 }
