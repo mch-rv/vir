@@ -11,7 +11,6 @@ import { CachedPhoto } from "./cached-photo";
 import { Slide5Video } from "./slide5-video";
 import { isVideoUrl } from "./media-cache";
 
-
 /* All text, dates, the song and the photos come from src/lib/wrapped-content.ts */
 
 export type SlideProps = {
@@ -25,7 +24,11 @@ export type SlideProps = {
   onAudioModalDismiss?: (enableMusic?: boolean) => void;
   fontReady?: boolean;
 };
+
 const EASE = [0.22, 1, 0.36, 1] as const;
+
+const SLIDE_FRAME =
+  "relative flex h-full min-h-0 w-full flex-col overflow-y-auto overscroll-contain px-5 pt-12 pb-16 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
 
 /** Words that slide up one after another. */
 function Kinetic({
@@ -87,7 +90,7 @@ function FadeUp({
 
 function Eyebrow({ children }: { children: ReactNode }) {
   return (
-    <FadeUp className="mb-4 inline-flex w-fit items-center gap-2 rounded-full bg-slide-accent px-3 py-1 text-xs font-extrabold uppercase tracking-widest text-slide-on-accent">
+    <FadeUp className="mb-2.5 inline-flex w-fit shrink-0 items-center gap-2 rounded-full bg-slide-accent px-3 py-1 text-[11px] font-extrabold uppercase tracking-widest text-slide-on-accent">
       {children}
     </FadeUp>
   );
@@ -234,10 +237,7 @@ export function IntroSlide({
       <AudioReminderModal
         open={audioModalOpen}
         onEnterFullscreen={onEnterFullscreen}
-        onDismiss={() => {
-          setMusic(true);
-          onAudioModalDismiss?.(true);
-        }}
+        onDismiss={() => onAudioModalDismiss?.(true)}
       />
     </div>
   );
@@ -246,9 +246,9 @@ export function IntroSlide({
 /* ====================== SLIDE 2 — MINUTES TOGETHER ======================= */
 function MinutesSlide() {
   return (
-    <div className="flex min-h-full flex-col items-center justify-center px-4 py-2">
-      <div className="mb-4 text-center">
-        <h2 className="whitespace-nowrap font-display text-[clamp(1.45rem,6.4vw,1.9rem)] font-extrabold leading-tight tracking-tight text-slide-fg">
+    <div className={`${SLIDE_FRAME} items-center justify-center`}>
+      <div className="mb-3 text-center">
+        <h2 className="whitespace-nowrap font-display text-[clamp(1.4rem,6vw,1.85rem)] font-extrabold leading-tight tracking-tight text-slide-fg">
           Time Together
         </h2>
         <p className="mt-1 font-display text-sm font-bold tracking-wide text-slide-fg/70">
@@ -256,7 +256,7 @@ function MinutesSlide() {
         </p>
       </div>
 
-      <div className="w-full max-w-[360px]">
+      <div className="w-full max-w-[340px]">
         <DualMinutesCounter />
       </div>
     </div>
@@ -276,13 +276,13 @@ const PILL_EMOJIS = ["🌶️🥵", "🍵", "🏃", "📸", "📱"];
 
 function TopDatesSlide() {
   return (
-    <div className="flex h-full flex-col justify-center px-5 pb-6">
+    <div className={`${SLIDE_FRAME} justify-center`}>
       <Eyebrow>Top dates</Eyebrow>
-      <h2 className="mb-4 font-display text-[clamp(1.6rem,7.5vw,2.2rem)] font-extrabold leading-[1.02]">
+      <h2 className="mb-3 font-display text-[clamp(1.45rem,6.6vw,2rem)] font-extrabold leading-[1.04]">
         <Kinetic text="Your top genres of us" />
       </h2>
 
-      <ol className="space-y-2.5">
+      <ol className="space-y-2">
         {CONTENT.topDates.map((date, i) => {
           const isTop = i === 0;
           const isTail = i >= 3;
@@ -291,11 +291,11 @@ function TopDatesSlide() {
           return (
             <li
               key={date}
-              className="grid grid-cols-[2.25rem_minmax(0,1fr)] items-center gap-2.5"
+              className="grid grid-cols-[2rem_minmax(0,1fr)] items-center gap-2"
             >
               <motion.span
                 className={`text-center font-display font-extrabold leading-none tabular-nums ${
-                  isTop ? "text-4xl" : "text-3xl"
+                  isTop ? "text-3xl" : "text-2xl"
                 } ${isTail ? "opacity-75" : "opacity-100"}`}
                 initial={{ opacity: 0, x: -20 }}
                 animate={{ opacity: isTail ? 0.75 : 1, x: 0 }}
@@ -310,11 +310,11 @@ function TopDatesSlide() {
                 transition={{ delay: 0.4 + i * 0.1, duration: 0.48, ease: EASE }}
               >
                 <motion.div
-                  className={`flex w-full items-center justify-between gap-2 rounded-2xl px-4 py-2.5 font-bold leading-snug shadow-sm will-change-transform ${
-                    isTop ? "text-sm sm:text-base" : "text-xs sm:text-sm"
+                  className={`flex w-full items-center justify-between gap-2 rounded-2xl px-3.5 py-2 font-bold leading-snug shadow-sm will-change-transform ${
+                    isTop ? "text-xs sm:text-sm" : "text-[11px] sm:text-xs"
                   } ${PILL_COLORS[i % PILL_COLORS.length] ?? ""}`}
                   animate={{
-                    y: [0, -4, 0],
+                    y: [0, -3, 0],
                     rotate: i % 2 === 0 ? [-1, -0.3, -1] : [1, 0.3, 1],
                   }}
                   transition={{
@@ -327,7 +327,7 @@ function TopDatesSlide() {
                 >
                   <span>{date}</span>
                   {emoji && (
-                    <span aria-hidden className="shrink-0 text-base leading-none">
+                    <span aria-hidden className="shrink-0 text-sm leading-none">
                       {emoji}
                     </span>
                   )}
@@ -340,7 +340,7 @@ function TopDatesSlide() {
 
       <FadeUp
         delay={1.05}
-        className="mt-5 text-center text-xs font-semibold text-slide-fg/60"
+        className="mt-4 text-center text-xs font-semibold text-slide-fg/60"
       >
         Unofficial stats · 2026 edition
       </FadeUp>
@@ -362,7 +362,7 @@ function parseDurationToSeconds(length: string): number {
   ) {
     return mins * 60 + secs;
   }
-  return 248; // 4:08 fallback
+  return 248;
 }
 
 function formatSeconds(totalSeconds: number): string {
@@ -386,7 +386,6 @@ function CollectorVinylDisc({
       className={`${spinning ? "vinyl-spin " : ""}relative size-full rounded-full bg-[#0f172a] shadow-lg ring-2 ring-baby-blue/85`}
       style={spinning ? { animationPlayState: "running" } : undefined}
     >
-      {/* Subtle groove texture (export-friendly) */}
       <div
         aria-hidden
         className="absolute inset-[6%] rounded-full"
@@ -395,16 +394,13 @@ function CollectorVinylDisc({
             "repeating-radial-gradient(circle, rgba(255,255,255,0.09) 0px, rgba(255,255,255,0.09) 1px, transparent 1px, transparent 4px)",
         }}
       />
-      {/* Baby-blue accent track ring */}
       <div
         aria-hidden
         className="absolute inset-[13%] rounded-full border border-baby-blue/45"
       />
-      {/* Center label with cover art */}
       <div className="absolute inset-[32%] overflow-hidden rounded-full ring-2 ring-cream/80">
         <CachedPhoto src={cover} alt="" className="size-full object-cover" />
       </div>
-      {/* Spindle hole */}
       <div
         aria-hidden
         className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink ${spindleClassName}`}
@@ -446,7 +442,7 @@ export function SongSlide({ musicOn, setMusic, musicTrack, next }: SlideProps) {
   };
 
   return (
-    <div className="flex h-full flex-col justify-center px-6">
+    <div className={`${SLIDE_FRAME} justify-center`}>
       <Eyebrow>Top song</Eyebrow>
 
       <AnimatePresence mode="wait" initial={false}>
@@ -475,7 +471,7 @@ export function SongSlide({ musicOn, setMusic, musicTrack, next }: SlideProps) {
               }
             `}</style>
 
-            <div className="sleeve-shake-2s w-full max-w-[230px]">
+            <div className="sleeve-shake-2s w-full max-w-[min(56vw,13.5rem,28dvh)]">
               <motion.button
                 type="button"
                 onClick={() => setRevealed(true)}
@@ -523,13 +519,14 @@ export function SongSlide({ musicOn, setMusic, musicTrack, next }: SlideProps) {
         ) : (
           <motion.div
             key="music-player"
-            initial={{ opacity: 0, scale: 1.06, y: 14 }}
+            initial={{ opacity: 0, scale: 1.04, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.94 }}
             transition={{ duration: 0.42, ease: EASE }}
+            className="flex flex-col"
           >
-            <div className="rounded-3xl bg-slide-fg/10 p-5">
-              <div className="relative mx-auto aspect-[16/10] w-full max-w-56">
+            <div className="rounded-3xl bg-slide-fg/10 p-4">
+              <div className="relative mx-auto aspect-[16/10] w-full max-w-[min(52vw,12rem,19dvh)]">
                 <motion.div
                   aria-hidden
                   className="absolute right-0 top-1/2 z-0 aspect-square h-[92%] -translate-y-1/2"
@@ -569,12 +566,12 @@ export function SongSlide({ musicOn, setMusic, musicTrack, next }: SlideProps) {
                 </div>
               </div>
 
-              <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
+              <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
                 <div className="min-w-0">
-                  <p className="font-display text-xl font-extrabold leading-tight">{song.title}</p>
-                  <p className="font-semibold text-slide-fg/70">{song.artist}</p>
+                  <p className="font-display text-lg font-extrabold leading-tight">{song.title}</p>
+                  <p className="text-sm font-semibold text-slide-fg/70">{song.artist}</p>
                 </div>
-                <div aria-hidden className="flex h-7 shrink-0 items-end gap-1">
+                <div aria-hidden className="flex h-6 shrink-0 items-end gap-1">
                   {[0, 1, 2, 3].map((i) => (
                     <motion.span
                       key={i}
@@ -597,51 +594,51 @@ export function SongSlide({ musicOn, setMusic, musicTrack, next }: SlideProps) {
                 aria-valuemin={0}
                 aria-valuemax={Math.round(durationSec)}
                 aria-valuenow={Math.round(elapsedSec)}
-                className="mt-4 h-1.5 overflow-hidden rounded-full bg-slide-fg/20"
+                className="mt-3 h-1.5 overflow-hidden rounded-full bg-slide-fg/20"
               >
                 <div
                   className="h-full origin-left rounded-full bg-slide-accent transition-[width] duration-75 ease-linear"
                   style={{ width: `${progress * 100}%` }}
                 />
               </div>
-              <div className="mt-1.5 flex justify-between text-xs font-semibold tabular-nums text-slide-fg/60">
+              <div className="mt-1 flex justify-between text-[11px] font-semibold tabular-nums text-slide-fg/60">
                 <span>{formatSeconds(elapsedSec)}</span>
                 <span>{formatSeconds(durationSec)}</span>
               </div>
 
-              <div className="mt-2 flex items-center justify-center gap-7">
+              <div className="mt-2 flex items-center justify-center gap-6">
                 <button
                   type="button"
                   aria-label="Restart song"
                   onClick={handleRestart}
-                  className="grid size-9 place-items-center rounded-full text-slide-fg/65 transition-colors hover:text-slide-fg"
+                  className="grid size-8 place-items-center rounded-full text-slide-fg/65 transition-colors hover:text-slide-fg"
                 >
-                  <SkipBack className="size-5 fill-current" />
+                  <SkipBack className="size-4 fill-current" />
                 </button>
                 <button
                   type="button"
                   aria-label={musicOn ? "Pause music" : "Play music"}
                   onClick={() => setMusic(!musicOn)}
-                  className="grid size-12 place-items-center rounded-full bg-slide-fg text-slide-bg transition-transform hover:scale-105 active:scale-95"
+                  className="grid size-11 place-items-center rounded-full bg-slide-fg text-slide-bg transition-transform hover:scale-105 active:scale-95"
                 >
                   {musicOn ? (
-                    <Pause className="size-6 fill-current" />
+                    <Pause className="size-5 fill-current" />
                   ) : (
-                    <Play className="size-6 translate-x-0.5 fill-current" />
+                    <Play className="size-5 translate-x-0.5 fill-current" />
                   )}
                 </button>
                 <button
                   type="button"
                   aria-label="Next slide"
                   onClick={next}
-                  className="grid size-9 place-items-center rounded-full text-slide-fg/65 transition-colors hover:text-slide-fg"
+                  className="grid size-8 place-items-center rounded-full text-slide-fg/65 transition-colors hover:text-slide-fg"
                 >
-                  <SkipForward className="size-5 fill-current" />
+                  <SkipForward className="size-4 fill-current" />
                 </button>
               </div>
             </div>
 
-            <p className="mt-5 font-display text-[clamp(1.2rem,5.6vw,1.6rem)] font-extrabold leading-tight">
+            <p className="mt-3.5 font-display text-[clamp(1rem,4.4vw,1.3rem)] font-extrabold leading-snug">
               <Kinetic text={CONTENT.song.caption} delay={0.38} />
             </p>
           </motion.div>
@@ -676,9 +673,9 @@ function MemoriesSlide() {
     setOrder((o) => (o.length > 1 ? [...o.slice(1), ...o.slice(0, 1)] : o));
 
   return (
-    <div className="flex h-full flex-col justify-center px-6">
+    <div className={`${SLIDE_FRAME} justify-center`}>
       <Eyebrow>Your top moments</Eyebrow>
-      <h2 className="font-display text-[clamp(2rem,10vw,3rem)] font-extrabold leading-none">
+      <h2 className="font-display text-[clamp(1.6rem,7.5vw,2.35rem)] font-extrabold leading-none">
         <Kinetic text="Moments on repeat" />
       </h2>
 
@@ -686,7 +683,7 @@ function MemoriesSlide() {
         type="button"
         onClick={cycle}
         aria-label="Show next memory"
-        className="relative mx-auto mt-6 block aspect-[4/5] w-[min(70vw,17.5rem,34dvh)] cursor-pointer rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-slide-accent"
+        className="relative mx-auto mt-4 block aspect-[4/5] w-[min(64vw,15.5rem,31dvh)] shrink-0 cursor-pointer rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-slide-accent"
       >
         {memories.map((m, i) => {
           const pos = order.indexOf(i);
@@ -696,11 +693,11 @@ function MemoriesSlide() {
           return (
             <motion.figure
               key={m.src}
-              className="absolute inset-0 flex flex-col rounded-md bg-cream p-3 pb-2 text-left text-ink shadow-2xl ring-1 ring-ink/10"
+              className="absolute inset-0 flex flex-col rounded-md bg-cream p-2.5 pb-2 text-left text-ink shadow-2xl ring-1 ring-ink/10"
               initial={{ opacity: 0, y: 80, rotate: 0 }}
               animate={{
                 opacity: 1,
-                y: pos * -8,
+                y: pos * -7,
                 rotate: STACK_ROTATION[pos % STACK_ROTATION.length] ?? 0,
                 scale: 1 - pos * 0.04,
                 zIndex: memories.length - pos,
@@ -727,11 +724,11 @@ function MemoriesSlide() {
                 />
               )}
 
-              <figcaption className="pt-2">
-                <span className="block text-[0.65rem] font-extrabold uppercase tracking-widest text-deep-blue">
+              <figcaption className="pt-1.5">
+                <span className="block text-[0.6rem] font-extrabold uppercase tracking-widest text-deep-blue">
                   {m.date}
                 </span>
-                <span className="line-clamp-2 break-words text-sm font-bold leading-snug">
+                <span className="line-clamp-2 break-words text-xs font-bold leading-snug">
                   {m.caption}
                 </span>
               </figcaption>
@@ -740,17 +737,17 @@ function MemoriesSlide() {
         })}
       </button>
 
-      <div className="mt-6 flex items-center justify-center gap-2">
+      <div className="mt-4 flex items-center justify-center gap-1.5">
         {memories.map((m, i) => (
           <span
             key={m.src}
-            className={`h-2 rounded-full transition-all duration-300 ${
-              i === top ? "w-6 bg-slide-fg" : "w-2 bg-slide-fg/30"
+            className={`h-1.5 rounded-full transition-all duration-300 ${
+              i === top ? "w-5 bg-slide-fg" : "w-1.5 bg-slide-fg/30"
             }`}
           />
         ))}
       </div>
-      <p className="mt-3 text-center text-sm font-bold text-slide-fg/70">
+      <p className="mt-2 text-center text-xs font-bold text-slide-fg/70">
         Tap the card for the next one
       </p>
     </div>
@@ -758,13 +755,49 @@ function MemoriesSlide() {
 }
 
 /* ============================ SLIDE 6 — AURA ============================= */
+function renderAuraValue(value: string) {
+  const match = /(chaotic good)/i.exec(value);
+  if (!match || match.index === undefined) {
+    return <Kinetic text={value} delay={0.3} className="text-slide-accent" />;
+  }
+
+  const before = value.slice(0, match.index);
+  const hit = match[0];
+  const after = value.slice(match.index + hit.length);
+
+  return (
+    <>
+      {before && (
+        <Kinetic text={before} delay={0.3} className="text-slide-accent" />
+      )}
+      <Kinetic text={hit} delay={0.35} className="!text-pink-300" />
+      {after && (
+        <Kinetic text={after} delay={0.4} className="text-slide-accent" />
+      )}
+    </>
+  );
+}
+
+const TRAIT_COLOR_OVERRIDES: Record<
+  string,
+  { text: string; bar: string }
+> = {
+  "chaotic good": {
+    text: "!text-pink-300",
+    bar: "!bg-pink-300",
+  },
+};
+
 function AuraSlide() {
   const { aura } = CONTENT;
   return (
-    <div className="flex min-h-full flex-col justify-center px-6 py-2">
-      <div aria-hidden className="relative mx-auto mb-5 size-[min(36vw,8.5rem,16dvh)]">
+    <div className={`${SLIDE_FRAME} justify-center`}>
+      <div
+        aria-hidden
+        className="relative mx-auto mb-2.5 size-[min(24vw,5.5rem,10dvh)] shrink-0"
+      >
         <motion.div
-          className="aura-orb absolute -inset-6 rounded-full opacity-75 blur-3xl"
+          className="aura-orb transform-gpu absolute -inset-5 rounded-full opacity-75 blur-3xl will-change-transform"
           animate={{ rotate: 360, scale: [1, 1.12, 1] }}
           transition={{
             rotate: { duration: 16, repeat: Infinity, ease: "linear" },
@@ -772,38 +805,63 @@ function AuraSlide() {
           }}
         />
         <motion.div
-          className="aura-orb absolute inset-0 rounded-full blur-md"
+          className="aura-orb transform-gpu absolute inset-0 rounded-full blur-md will-change-transform"
           animate={{ rotate: -360 }}
           transition={{ duration: 22, repeat: Infinity, ease: "linear" }}
         />
       </div>
 
       <Eyebrow>{aura.label}</Eyebrow>
-      <h2 className="mt-1 font-display text-[clamp(1.55rem,7.2vw,2.25rem)] font-extrabold leading-[1.06] tracking-tight">
+      <h2 className="mt-0.5 font-display text-[clamp(1.2rem,5.2vw,1.75rem)] font-extrabold leading-[1.04] tracking-tight">
         <Kinetic text={aura.lead} />
         <br />
-        <Kinetic text={aura.value} delay={0.3} className="text-slide-accent" />
+        {renderAuraValue(aura.value)}
       </h2>
 
-      <ul className="mt-4 space-y-2.5">
-        {aura.traits.map((t, i) => (
-          <li key={t.label}>
-            <div className="flex items-baseline justify-between gap-3 font-display font-extrabold">
-              <span className="text-base leading-none sm:text-lg">{t.label}</span>
-              <span className="text-xl leading-none text-slide-pop tabular-nums">
-                {t.percent}%
-              </span>
-            </div>
-            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-slide-fg/15">
-              <motion.div
-                className="h-full rounded-full bg-slide-pop"
-                initial={{ width: 0 }}
-                animate={{ width: `${Math.max(t.percent, 2)}%` }}
-                transition={{ delay: 0.9 + i * 0.2, duration: 1, ease: EASE }}
-              />
-            </div>
-          </li>
-        ))}
+      <ul className="mt-2.5 space-y-1.5">
+        {aura.traits.map((t, i) => {
+          const clampedPercent = Math.min(100, Math.max(0, t.percent));
+          const barWidth =
+            clampedPercent === 0 ? 0 : Math.max(clampedPercent, 2);
+          const override =
+            TRAIT_COLOR_OVERRIDES[t.label.trim().toLowerCase()];
+          const valueColorClass = override?.text ?? "text-slide-pop";
+          const barColorClass = override?.bar ?? "bg-slide-pop";
+
+          return (
+            <li key={t.label}>
+              <div className="flex items-baseline justify-between gap-3 font-display font-extrabold">
+                <span className="text-xs leading-none sm:text-sm">
+                  {t.label}
+                </span>
+                <span
+                  className={`text-base leading-none tabular-nums ${valueColorClass}`}
+                >
+                  {t.percent}%
+                </span>
+              </div>
+              <div
+                role="progressbar"
+                aria-label={t.label}
+                aria-valuenow={clampedPercent}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                className="mt-1 h-1.5 overflow-hidden rounded-full bg-slide-fg/15"
+              >
+                <motion.div
+                  className={`h-full rounded-full ${barColorClass}`}
+                  initial={{ width: 0 }}
+                  animate={{ width: `${barWidth}%` }}
+                  transition={{
+                    delay: 0.75 + i * 0.14,
+                    duration: 0.9,
+                    ease: EASE,
+                  }}
+                />
+              </div>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );
@@ -915,7 +973,6 @@ async function renderCardTo9x16Png(
 
   const cardRadiusPx = Math.max(24, Math.round(24 * scale));
 
-  // Soft shadow following all four rounded corners
   ctx.save();
   ctx.shadowColor = "rgba(15, 29, 58, 0.35)";
   ctx.shadowBlur = 48;
@@ -925,14 +982,12 @@ async function renderCardTo9x16Png(
   ctx.fill();
   ctx.restore();
 
-  // Clipped card capture so bottom corners stay rounded
   ctx.save();
   traceRoundRect(ctx, dx, dy, drawW, drawH, cardRadiusPx);
   ctx.clip();
   ctx.drawImage(captured, dx, dy, drawW, drawH);
   ctx.restore();
 
-  // Centered footer on the exported 9:16 canvas only
   const footerY = Math.min(1920 - 84, dy + drawH + 68);
   const footerFontPx = Math.max(32, Math.round(scale * 20));
 
@@ -1072,8 +1127,7 @@ export function SummarySlide({ replay }: SlideProps) {
   }, [runCapture]);
 
   return (
-    <div className="relative isolate flex min-h-full flex-col justify-center gap-3.5 overflow-hidden px-5 py-2">
-      {/* Top-right sharp flower behind the card */}
+    <div className={`${SLIDE_FRAME} isolate justify-center gap-2.5 overflow-x-hidden`}>
       <motion.div
         aria-hidden
         className="pointer-events-none absolute -right-14 -top-12 z-[1] size-48"
@@ -1083,7 +1137,6 @@ export function SummarySlide({ replay }: SlideProps) {
         <BlurFlower petalColor="#ec4899" centerColor="#60a5fa" className="size-full opacity-55" />
       </motion.div>
 
-      {/* Bottom-left sharp flower behind the Download Card button */}
       <motion.div
         aria-hidden
         className="pointer-events-none absolute -bottom-8 -left-10 z-[1] size-44"
@@ -1094,7 +1147,7 @@ export function SummarySlide({ replay }: SlideProps) {
       </motion.div>
 
       <motion.div
-        className="relative z-10 mx-auto w-full max-w-[320px]"
+        className="relative z-10 mx-auto w-full max-w-[304px] shrink-0"
         initial={{ opacity: 0, y: 36, rotate: 2 }}
         animate={{ opacity: 1, y: 0, rotate: 0 }}
         transition={{ duration: 0.65, ease: EASE }}
@@ -1102,20 +1155,18 @@ export function SummarySlide({ replay }: SlideProps) {
         <div
           ref={cardRef}
           data-testid="summary-card"
-          className="overflow-hidden rounded-3xl bg-ink p-4 text-cream shadow-[0_24px_48px_-16px_rgba(15,29,58,0.65)] ring-1 ring-inset ring-white/10"
+          className="overflow-hidden rounded-3xl bg-ink p-3.5 text-cream shadow-[0_24px_48px_-16px_rgba(15,29,58,0.65)] ring-1 ring-inset ring-white/10"
         >
-          {/* Header row */}
           <div className="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-widest">
             <span className="text-baby-blue">{year} Wrapped</span>
             <span className="text-soft-pink">{name} Edition</span>
           </div>
 
-          {/* Top song */}
-          <div className="mt-2.5 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3.5">
-            <div className="relative h-14 w-[4.75rem] shrink-0">
+          <div className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
+            <div className="relative h-12 w-[4.25rem] shrink-0">
               <motion.div
                 aria-hidden
-                className="pointer-events-none absolute right-0 top-1/2 z-0 size-[3.25rem] -translate-y-1/2"
+                className="pointer-events-none absolute right-0 top-1/2 z-0 size-11 -translate-y-1/2"
                 initial={{ x: "-45%", opacity: 0 }}
                 animate={{ x: "0%", opacity: 1 }}
                 transition={{
@@ -1130,7 +1181,7 @@ export function SummarySlide({ replay }: SlideProps) {
                 />
               </motion.div>
 
-              <div className="relative z-10 size-14 overflow-hidden rounded-[3px] shadow-[0_12px_24px_-8px_rgba(0,0,0,0.65),3px_0_10px_rgba(0,0,0,0.4)] ring-1 ring-inset ring-white/20">
+              <div className="relative z-10 size-12 overflow-hidden rounded-[3px] shadow-[0_12px_24px_-8px_rgba(0,0,0,0.65),3px_0_10px_rgba(0,0,0,0.4)] ring-1 ring-inset ring-white/20">
                 <img src={song.cover} alt="" className="size-full object-cover" />
                 <div
                   aria-hidden
@@ -1153,70 +1204,67 @@ export function SummarySlide({ replay }: SlideProps) {
               <p className="text-[0.55rem] font-extrabold uppercase tracking-widest text-cream/60">
                 Top song
               </p>
-              <p className="font-display text-[13px] font-extrabold leading-[1.18] text-cream">
+              <p className="font-display text-xs font-extrabold leading-[1.18] text-cream">
                 {song.title}
               </p>
-              <p className="mt-0.5 text-[11px] font-semibold text-cream/70">{song.artist}</p>
+              <p className="mt-0.5 text-[10.5px] font-semibold text-cream/70">{song.artist}</p>
             </div>
           </div>
 
-          {/* Top date */}
-          <div className="mt-3">
+          <div className="mt-2.5">
             <p className="text-[0.55rem] font-extrabold uppercase tracking-widest text-cream/60">
               Top date
             </p>
-            <p className="mt-0.5 text-sm font-extrabold leading-snug text-cream">{topDates[0]}</p>
+            <p className="mt-0.5 text-xs font-extrabold leading-snug text-cream">{topDates[0]}</p>
           </div>
 
-          {/* Milestones (unified surface, distinct accent text) */}
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <div className="flex h-full flex-col justify-between rounded-2xl border border-white/12 bg-white/[0.06] p-2.5 text-left">
-              <p className="min-h-[24px] text-[8.5px] font-bold uppercase leading-tight tracking-wider text-cream/65">
+          <div className="mt-2.5 grid grid-cols-2 gap-2">
+            <div className="flex h-full flex-col justify-between rounded-2xl border border-white/12 bg-white/[0.06] p-2 text-left">
+              <p className="min-h-[22px] text-[8px] font-bold uppercase leading-tight tracking-wider text-cream/65">
                 {RELATIONSHIP_MILESTONES.officiallyDating.label}
               </p>
-              <div className="mt-1.5 flex min-w-0 items-baseline gap-1">
-                <p className="min-w-0 font-sans text-sm font-black leading-none tracking-tight text-soft-pink tabular-nums">
+              <div className="mt-1 flex min-w-0 items-baseline gap-1">
+                <p className="min-w-0 font-sans text-xs font-black leading-none tracking-tight text-soft-pink tabular-nums">
                   {datingMinutes.toLocaleString()}
                 </p>
-                <span className="shrink-0 whitespace-nowrap text-[8.5px] font-extrabold uppercase tracking-wider text-cream/60">
+                <span className="shrink-0 whitespace-nowrap text-[8px] font-extrabold uppercase tracking-wider text-cream/60">
                   minutes
                 </span>
               </div>
             </div>
 
-            <div className="flex h-full flex-col justify-between rounded-2xl border border-white/12 bg-white/[0.06] p-2.5 text-left">
-              <p className="min-h-[24px] text-[8.5px] font-bold uppercase leading-tight tracking-wider text-cream/65">
+            <div className="flex h-full flex-col justify-between rounded-2xl border border-white/12 bg-white/[0.06] p-2 text-left">
+              <p className="min-h-[22px] text-[8px] font-bold uppercase leading-tight tracking-wider text-cream/65">
                 {RELATIONSHIP_MILESTONES.firstMet.label}
               </p>
-              <div className="mt-1.5 flex min-w-0 items-baseline gap-1">
-                <p className="min-w-0 font-sans text-sm font-black leading-none tracking-tight text-baby-blue tabular-nums">
+              <div className="mt-1 flex min-w-0 items-baseline gap-1">
+                <p className="min-w-0 font-sans text-xs font-black leading-none tracking-tight text-baby-blue tabular-nums">
                   {firstMetMinutes.toLocaleString()}
                 </p>
-                <span className="shrink-0 whitespace-nowrap text-[8.5px] font-extrabold uppercase tracking-wider text-cream/60">
+                <span className="shrink-0 whitespace-nowrap text-[8px] font-extrabold uppercase tracking-wider text-cream/60">
                   minutes
                 </span>
               </div>
             </div>
           </div>
 
-          {/* Love note */}
-          <div className="mt-3 rounded-2xl bg-soft-pink p-3.5 text-ink">
-            <p className="whitespace-pre-line text-[0.8rem] font-bold leading-snug">
+          <div className="mt-2.5 rounded-2xl bg-soft-pink p-3 text-ink">
+            <p className="whitespace-pre-line text-[0.75rem] font-bold leading-snug">
               {summary.loveNote}
             </p>
-            <p className="mt-2 text-[11px] font-extrabold text-ink/80">{summary.signature}</p>
+            <p className="mt-1.5 text-[10.5px] font-extrabold text-ink/80">{summary.signature}</p>
           </div>
         </div>
       </motion.div>
 
-      <FadeUp delay={0.45} className="relative z-10 mx-auto w-full max-w-[320px]">
-        <div className="flex flex-col gap-2">
+      <FadeUp delay={0.45} className="relative z-10 mx-auto w-full max-w-[304px] shrink-0">
+        <div className="flex flex-col gap-1.5">
           <div className="flex items-center gap-2">
             {image.status === "failed" ? (
               <button
                 type="button"
                 onClick={handleRetry}
-                className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-ink px-3 text-xs font-extrabold whitespace-nowrap text-cream transition-transform hover:scale-105 active:scale-95"
+                className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-ink px-3 text-xs font-extrabold whitespace-nowrap text-cream transition-transform hover:scale-105 active:scale-95"
               >
                 <RotateCcw className="size-3.5 shrink-0" />
                 Retry
@@ -1228,7 +1276,7 @@ export function SummarySlide({ replay }: SlideProps) {
                 onClick={() => {
                   if (image.status === "ready") void deliverFile(image.blob, fileName);
                 }}
-                className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-ink px-3 text-xs font-extrabold whitespace-nowrap text-cream transition-transform enabled:hover:scale-105 enabled:active:scale-95 disabled:opacity-60"
+                className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-ink px-3 text-xs font-extrabold whitespace-nowrap text-cream transition-transform enabled:hover:scale-105 enabled:active:scale-95 disabled:opacity-60"
               >
                 <Download className="size-3.5 shrink-0" />
                 {image.status === "preparing" ? "Preparing…" : "Download"}
@@ -1243,7 +1291,7 @@ export function SummarySlide({ replay }: SlideProps) {
                   if (image.status === "ready") void shareFile(image.blob, fileName);
                 }}
                 aria-label="Share card"
-                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border-2 border-ink bg-cream/90 px-3.5 text-xs font-extrabold whitespace-nowrap text-ink transition-transform enabled:hover:scale-105 enabled:active:scale-95 disabled:opacity-60"
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full border-2 border-ink bg-cream/90 px-3 text-xs font-extrabold whitespace-nowrap text-ink transition-transform enabled:hover:scale-105 enabled:active:scale-95 disabled:opacity-60"
               >
                 <Share2 className="size-3.5 shrink-0" />
                 Share
@@ -1254,7 +1302,7 @@ export function SummarySlide({ replay }: SlideProps) {
           <button
             type="button"
             onClick={replay}
-            className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-full border-2 border-ink bg-cream/40 px-3 text-xs font-extrabold whitespace-nowrap text-ink transition-transform hover:scale-105 active:scale-95"
+            className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-full border-2 border-ink bg-cream/40 px-3 text-xs font-extrabold whitespace-nowrap text-ink transition-transform hover:scale-105 active:scale-95"
           >
             <RotateCcw className="size-3.5 shrink-0" />
             Replay Wrapped

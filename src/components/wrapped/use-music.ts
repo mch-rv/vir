@@ -1,19 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-/* ----------------------------------------------------------------------------
-- Background music.
-- - With a musicUrl (see src/lib/wrapped-content.ts) it loops that MP3.
-- - Without one it plays a soft lofi-style chord loop made in the browser.
-- - Optional startOffsetSec sets where MP3 playback starts (in seconds).
-- -------------------------------------------------------------------------- */
-
 export type MusicTrack = {
   durationSec: number | null;
   currentTimeSec: number;
 };
 
+type StartOptions = {
+  immediate?: boolean;
+};
+
 type Player = {
-  start: () => void;
+  start: (opts?: StartOptions) => void;
   stop: () => void;
   dispose: () => void;
   setStartOffset?: (offsetSec: number) => void;
@@ -22,17 +19,16 @@ type Player = {
 };
 
 const TARGET_VOLUME = 0.7;
-const FADE_IN_MS = 1500;
-const FADE_OUT_MS = 450;
+const FADE_IN_MS = 450; // Snappy enough to be heard on Slide 1 right after "Got it"
+const FADE_OUT_MS = 350;
 
-// Fmaj7 → Em7 → Dm7 → Cmaj7
 const CHORDS: number[][] = [
   [174.61, 220.0, 261.63, 329.63],
   [164.81, 196.0, 246.94, 293.66],
   [146.83, 174.61, 220.0, 261.63],
   [130.81, 164.81, 196.0, 246.94],
 ];
-const BAR = 2.6; // seconds per chord
+const BAR = 2.6;
 
 function createSynth(): Player {
   const ctx = new AudioContext();
@@ -67,7 +63,6 @@ function createSynth(): Player {
     while (nextTime < ctx.currentTime + 0.6) {
       const chord = CHORDS[step % CHORDS.length] ?? [];
       chord.forEach((f) => note(f, nextTime, BAR * 1.05, "triangle", 0.07));
-      // chime arpeggio on top
       chord.forEach((f, i) =>
         note(f * 4, nextTime + (i * BAR) / 4, 1.1, "sine", 0.05),
       );
@@ -77,11 +72,15 @@ function createSynth(): Player {
   };
 
   return {
-    start() {
+    start(opts) {
       void ctx.resume();
-      nextTime = Math.max(nextTime, ctx.currentTime + 0.08);
+      nextTime = Math.max(nextTime, ctx.currentTime + 0.05);
       master.gain.cancelScheduledValues(ctx.currentTime);
-      master.gain.setTargetAtTime(0.9, ctx.currentTime, 0.3);
+      if (opts?.immediate) {
+        master.gain.setValueAtTime(0.9, ctx.currentTime);
+      } else {
+        master.gain.setTargetAtTime(0.9, ctx.currentTime, 0.12);
+      }
       schedule();
       timer ??= setInterval(schedule, 200);
     },
@@ -117,7 +116,6 @@ function createFilePlayer(url: string, initialOffsetSec = 0): Player {
   };
 
   const cancelFade = () => {
-    clearRetry();
     if (fadeRafId !== null) {
       window.cancelAnimationFrame(fadeRafId);
       fadeRafId = null;
@@ -127,19 +125,27 @@ function createFilePlayer(url: string, initialOffsetSec = 0): Player {
   const rampVolume = (
     target: number,
     durationMs: number,
+    tokenAtStart: number,
     onDone?: () => void,
   ) => {
     cancelFade();
     const clampedTarget = Math.min(1, Math.max(0, target));
     const startVol = audio.volume;
+
     if (durationMs <= 0 || Math.abs(clampedTarget - startVol) < 0.001) {
-      audio.volume = clampedTarget;
+      if (tokenAtStart === playToken) {
+        audio.volume = clampedTarget;
+      }
       onDone?.();
       return;
     }
 
     const startTime = performance.now();
     const tick = (now: number) => {
+      if (tokenAtStart !== playToken) {
+        fadeRafId = null;
+        return;
+      }
       const progress = Math.min(1, (now - startTime) / durationMs);
       audio.volume = startVol + (clampedTarget - startVol) * progress;
       if (progress < 1) {
@@ -200,16 +206,20 @@ function createFilePlayer(url: string, initialOffsetSec = 0): Player {
   });
 
   return {
-    start() {
+    start(opts) {
       const token = ++playToken;
+      clearRetry();
       cancelFade();
 
-      if (!audio.paused && audio.volume >= TARGET_VOLUME - 0.02) {
+      audio.muted = false;
+
+      if (!audio.paused && audio.volume >= TARGET_VOLUME - 0.05) {
         return;
       }
 
       if (audio.paused) {
-        audio.volume = 0;
+        // Start with a small audible floor on Slide 1 so it's never stuck at 0
+        audio.volume = opts?.immediate ? Math.min(TARGET_VOLUME, 0.25) : 0.08;
         if (
           startOffsetSec > 0 &&
           !hasAppliedInitialOffset &&
@@ -226,7 +236,11 @@ function createFilePlayer(url: string, initialOffsetSec = 0): Player {
           .play()
           .then(() => {
             if (token !== playToken) return;
-            rampVolume(TARGET_VOLUME, FADE_IN_MS);
+            if (opts?.immediate) {
+              audio.volume = TARGET_VOLUME;
+            } else {
+              rampVolume(TARGET_VOLUME, FADE_IN_MS, token);
+            }
           })
           .catch(() => {
             if (token !== playToken) return;
@@ -235,11 +249,12 @@ function createFilePlayer(url: string, initialOffsetSec = 0): Player {
             const retry = () => {
               clearRetry();
               if (token !== playToken) return;
+              audio.muted = false;
               void audio
                 .play()
                 .then(() => {
                   if (token === playToken) {
-                    rampVolume(TARGET_VOLUME, FADE_IN_MS);
+                    audio.volume = TARGET_VOLUME;
                   }
                 })
                 .catch(() => {});
@@ -262,10 +277,12 @@ function createFilePlayer(url: string, initialOffsetSec = 0): Player {
       attemptPlay();
     },
     stop() {
-      playToken += 1;
+      const token = ++playToken;
       clearRetry();
-      rampVolume(0, FADE_OUT_MS, () => {
-        audio.pause();
+      rampVolume(0, FADE_OUT_MS, token, () => {
+        if (token === playToken) {
+          audio.pause();
+        }
       });
     },
     setStartOffset(offsetSec: number) {
@@ -273,6 +290,7 @@ function createFilePlayer(url: string, initialOffsetSec = 0): Player {
     },
     dispose() {
       playToken += 1;
+      clearRetry();
       cancelFade();
       if (pendingSeekListener) {
         audio.removeEventListener("loadedmetadata", pendingSeekListener);
@@ -285,20 +303,18 @@ function createFilePlayer(url: string, initialOffsetSec = 0): Player {
     getTrack: readTrack,
     subscribe(listener) {
       const emit = () => listener(readTrack());
-      const onPlay = () => emit();
-      const onPause = () => emit();
       audio.addEventListener("loadedmetadata", emit);
       audio.addEventListener("durationchange", emit);
       audio.addEventListener("timeupdate", emit);
-      audio.addEventListener("play", onPlay);
-      audio.addEventListener("pause", onPause);
+      audio.addEventListener("play", emit);
+      audio.addEventListener("pause", emit);
       emit();
       return () => {
         audio.removeEventListener("loadedmetadata", emit);
         audio.removeEventListener("durationchange", emit);
         audio.removeEventListener("timeupdate", emit);
-        audio.removeEventListener("play", onPlay);
-        audio.removeEventListener("pause", onPause);
+        audio.removeEventListener("play", emit);
+        audio.removeEventListener("pause", emit);
       };
     },
   };
@@ -341,12 +357,11 @@ export function useMusic(musicUrl: string, startOffsetSec = 0) {
     return nextPlayer;
   }, [attachSubscription, musicUrl]);
 
-  // Must be called from a tap/click so the browser allows sound.
   const setOn = useCallback(
-    (on: boolean) => {
+    (on: boolean, opts?: StartOptions) => {
       if (on) {
         const p = ensurePlayer();
-        p.start();
+        p.start(opts);
         setPlaying(true);
       } else {
         player.current?.stop();
@@ -356,7 +371,6 @@ export function useMusic(musicUrl: string, startOffsetSec = 0) {
     [ensurePlayer],
   );
 
-  // Preload MP3 and sync offset changes without recreating the player.
   useEffect(() => {
     if (!musicUrl) return;
     const p = ensurePlayer();
