@@ -43,9 +43,13 @@ function Kinetic({
         >
           <motion.span
             className="inline-block"
-            initial={{ y: "115%", rotate: 8 }}
-            animate={{ y: 0, rotate: 0 }}
-            transition={{ delay: delay + i * 0.07, duration: 1, ease: EASE }}
+            initial={{ y: "140%", rotate: 8, opacity: 0 }}
+            animate={{ y: 0, rotate: 0, opacity: 1 }}
+            transition={{
+              y: { delay: delay + i * 0.07, duration: 1, ease: EASE },
+              rotate: { delay: delay + i * 0.07, duration: 1, ease: EASE },
+              opacity: { delay: delay + i * 0.07, duration: 0.01 },
+            }}
           >
             {word}
           </motion.span>
@@ -102,7 +106,7 @@ function IntroSlide({
 
     const timer = window.setTimeout(() => {
       setCtaReady(true);
-    }, 5200); // 200ms after Wrapped's 5000ms input lock clears
+    }, 10200); // 200ms after Wrapped's 5000ms input lock clears
 
     return () => window.clearTimeout(timer);
   }, [audioModalOpen]);
@@ -144,10 +148,10 @@ function IntroSlide({
           <h1 className="font-display text-[clamp(2.1rem,10.5vw,3.1rem)] font-extrabold leading-[0.98] tracking-tight">
             <Kinetic text={`Your ${CONTENT.year} Wrapped:`} />
             <br />
-            <Kinetic text={`${CONTENT.name} Edition`} delay={0.3} className="text-slide-accent" />
+            <Kinetic text={`${CONTENT.name} Edition`} delay={2} className="text-slide-accent" />
           </h1>
 
-          <FadeUp delay={0.9} className="mt-5 max-w-xs text-lg font-semibold leading-snug">
+          <FadeUp delay={5} className="mt-5 max-w-xs text-lg font-semibold leading-snug">
             {CONTENT.intro.question}
           </FadeUp>
 

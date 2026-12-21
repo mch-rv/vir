@@ -101,7 +101,7 @@ export function Wrapped() {
     setIntroInputLocked(true);
     const timer = window.setTimeout(() => {
       setIntroInputLocked(false);
-    }, 5000);
+    }, 10000);
 
     return () => window.clearTimeout(timer);
   }, [isIntroSlide, audioModalOpen]);
