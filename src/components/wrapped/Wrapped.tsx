@@ -20,7 +20,10 @@ const slideMotion = {
 
 export function Wrapped() {
   const [[index, dir], setPosition] = useState<[number, number]>([0, 1]);
-  const { playing, setOn, track } = useMusic(CONTENT.musicUrl);
+  const { playing, setOn, track } = useMusic(
+    CONTENT.musicUrl,
+    CONTENT.musicStartSec,
+  );
   const last = SLIDES.length - 1;
 
   // Slides start their entrance animations in the browser, once the page is ready.

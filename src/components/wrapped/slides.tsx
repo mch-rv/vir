@@ -790,7 +790,7 @@ function SummarySlide({ replay }: SlideProps) {
     <img
       src={song.cover}
       alt=""
-      className="relative z-10 size-13 rounded-xl object-cover shadow-lg ring-1 ring-white/15"
+      className="relative z-10 size-13 rounded object-cover shadow-lg ring-1 ring-white/15"
     />
   </div>
 

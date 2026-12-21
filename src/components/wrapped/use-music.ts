@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 - Background music.
 - - With a musicUrl (see src/lib/wrapped-content.ts) it loops that MP3.
 - - Without one it plays a soft lofi-style chord loop made in the browser.
+- - Optional startOffsetSec sets where MP3 playback starts (in seconds).
 - -------------------------------------------------------------------------- */
 
 export type MusicTrack = {
@@ -20,6 +21,7 @@ type Player = {
   start: () => void;
   stop: () => void;
   dispose: () => void;
+  setStartOffset?: (offsetSec: number) => void;
   subscribe?: (listener: (track: MusicTrack) => void) => () => void;
   getTrack?: () => MusicTrack;
 };
@@ -67,7 +69,9 @@ function createSynth(): Player {
       const chord = CHORDS[step % CHORDS.length] ?? [];
       chord.forEach((f) => note(f, nextTime, BAR * 1.05, "triangle", 0.07));
       // chime arpeggio on top
-      chord.forEach((f, i) => note(f * 4, nextTime + (i * BAR) / 4, 1.1, "sine", 0.05));
+      chord.forEach((f, i) =>
+        note(f * 4, nextTime + (i * BAR) / 4, 1.1, "sine", 0.05),
+      );
       step += 1;
       nextTime += BAR;
     }
@@ -95,13 +99,46 @@ function createSynth(): Player {
   };
 }
 
-function createFilePlayer(url: string): Player {
+function createFilePlayer(url: string, initialOffsetSec = 0): Player {
   const audio = new Audio(url);
   audio.preload = "metadata";
   audio.loop = true;
 
   let graph: AudioGraph | null = null;
   let stopTimer: number | null = null;
+  let startOffsetSec = Math.max(0, initialOffsetSec);
+  let pendingSeekListener: (() => void) | null = null;
+
+  const applyOffsetNow = () => {
+    if (startOffsetSec <= 0) return;
+    if (Number.isFinite(audio.duration) && audio.duration > startOffsetSec) {
+      audio.currentTime = startOffsetSec;
+    }
+  };
+
+  const seekToOffset = (offsetSec: number) => {
+    startOffsetSec = Math.max(0, offsetSec);
+
+    if (pendingSeekListener) {
+      audio.removeEventListener("loadedmetadata", pendingSeekListener);
+      pendingSeekListener = null;
+    }
+
+    if (audio.readyState >= 1) {
+      applyOffsetNow();
+    } else {
+      pendingSeekListener = () => {
+        pendingSeekListener = null;
+        applyOffsetNow();
+      };
+      audio.addEventListener("loadedmetadata", pendingSeekListener, {
+        once: true,
+      });
+    }
+  };
+
+  // Pre-seek as soon as metadata arrives so duration/UI starts at the offset.
+  seekToOffset(startOffsetSec);
 
   const ensureGraph = (): AudioGraph | null => {
     if (graph) return graph;
@@ -126,12 +163,17 @@ function createFilePlayer(url: string): Player {
     const now = ctx.currentTime;
     gain.gain.cancelScheduledValues(now);
     gain.gain.setValueAtTime(Math.max(gain.gain.value, 0.0001), now);
-    gain.gain.exponentialRampToValueAtTime(Math.max(target, 0.0001), now + durationSec);
+    gain.gain.exponentialRampToValueAtTime(
+      Math.max(target, 0.0001),
+      now + durationSec,
+    );
   };
 
   const readTrack = (): MusicTrack => ({
     durationSec:
-      Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : null,
+      Number.isFinite(audio.duration) && audio.duration > 0
+        ? audio.duration
+        : null,
     currentTimeSec: Number.isFinite(audio.currentTime) ? audio.currentTime : 0,
   });
 
@@ -153,7 +195,7 @@ function createFilePlayer(url: string): Player {
       }
 
       void audio.play().then(
-        () => fadeTo(0.7, 1.5), // Smooth 1.5s fade-in to your original 0.7 level
+        () => fadeTo(0.7, 1.5),
         () => undefined,
       );
     },
@@ -172,10 +214,17 @@ function createFilePlayer(url: string): Player {
         audio.pause();
       }
     },
+    setStartOffset(offsetSec: number) {
+      seekToOffset(offsetSec);
+    },
     dispose() {
       if (stopTimer !== null) {
         window.clearTimeout(stopTimer);
         stopTimer = null;
+      }
+      if (pendingSeekListener) {
+        audio.removeEventListener("loadedmetadata", pendingSeekListener);
+        pendingSeekListener = null;
       }
       audio.pause();
       audio.src = "";
@@ -200,9 +249,10 @@ function createFilePlayer(url: string): Player {
   };
 }
 
-export function useMusic(musicUrl: string) {
+export function useMusic(musicUrl: string, startOffsetSec = 0) {
   const player = useRef<Player | null>(null);
   const loadedUrl = useRef<string | null>(null);
+  const appliedOffset = useRef<number | null>(null);
   const unsubRef = useRef<(() => void) | undefined>(undefined);
   const [playing, setPlaying] = useState(false);
   const [track, setTrack] = useState<MusicTrack>({
@@ -223,12 +273,15 @@ export function useMusic(musicUrl: string) {
     unsubRef.current = undefined;
     player.current?.dispose();
 
-    const nextPlayer = musicUrl ? createFilePlayer(musicUrl) : createSynth();
+    const nextPlayer = musicUrl
+      ? createFilePlayer(musicUrl, startOffsetSec)
+      : createSynth();
     player.current = nextPlayer;
     loadedUrl.current = musicUrl;
+    appliedOffset.current = startOffsetSec;
     unsubRef.current = attachSubscription(nextPlayer);
     return nextPlayer;
-  }, [attachSubscription, musicUrl]);
+  }, [attachSubscription, musicUrl, startOffsetSec]);
 
   // Must be called from a tap/click so the browser allows sound.
   const setOn = useCallback(
@@ -244,11 +297,15 @@ export function useMusic(musicUrl: string) {
     [ensurePlayer],
   );
 
-  // Preload MP3 metadata on mount so Slide 4 knows the duration before "Let's go".
+  // Preload MP3 metadata on mount and sync offset changes without recreating the player.
   useEffect(() => {
     if (!musicUrl) return;
-    ensurePlayer();
-  }, [ensurePlayer, musicUrl]);
+    const p = ensurePlayer();
+    if (appliedOffset.current !== startOffsetSec) {
+      p.setStartOffset?.(startOffsetSec);
+      appliedOffset.current = startOffsetSec;
+    }
+  }, [ensurePlayer, musicUrl, startOffsetSec]);
 
   useEffect(
     () => () => {
@@ -257,6 +314,7 @@ export function useMusic(musicUrl: string) {
       player.current?.dispose();
       player.current = null;
       loadedUrl.current = null;
+      appliedOffset.current = null;
     },
     [],
   );

@@ -8,11 +8,12 @@ export const CONTENT = {
   name: "Alvira", // 👈 her name
   year: 2026,
 
-  /* ---------- BACKGROUND MUSIC ----------
-   * Leave empty ("") to play the built-in soft synth loop.
-   * To use your own song: put the MP3 in the /public folder (e.g. public/our-song.mp3)
-   * and set musicUrl to "/our-song.mp3". */
+/* ---------- BACKGROUND MUSIC ----------
+- Leave empty ("") to play the built-in soft synth loop.
+- To use your own song: put the MP3 in the /public folder (e.g. public/our-song.mp3)
+- and set musicUrl to "/our-song.mp3". */
   musicUrl: "/sound/LANY.mp3",
+  musicStartSec: 30, // 👈 start 30s into the MP3 (0 or omit to start from the beginning)
 
   /* ---------- SLIDE 1: INTRO ---------- */
   intro: {
