@@ -13,7 +13,7 @@ export const CONTENT = {
 - To use your own song: put the MP3 in the /public folder (e.g. public/our-song.mp3)
 - and set musicUrl to "/our-song.mp3". */
   musicUrl: "/sound/LANY.mp3",
-  musicStartSec: 30, // 👈 start 30s into the MP3 (0 or omit to start from the beginning)
+  musicStartSec: 0, // 👈 start 30s into the MP3 (0 or omit to start from the beginning)
 
   /* ---------- SLIDE 1: INTRO ---------- */
   intro: {
