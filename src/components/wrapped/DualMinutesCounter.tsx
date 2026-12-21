@@ -104,7 +104,7 @@ function AnimatedMinutesValue({
       className={`inline-block tabular-nums ${className}`}
     >
       {display.toLocaleString("en-US")}
-    </motion.span>  
+    </motion.span>
   );
 }
 
@@ -130,39 +130,41 @@ export function DualMinutesCounter() {
   }, []);
 
   return (
-    <div className="flex w-full flex-col gap-3 px-4">
+    <div className="flex w-full flex-col gap-2.5">
       {/* 1. Officially Dating (Primary Focal Card) */}
       <motion.div
         initial={{ opacity: 0, y: 18, scale: 0.97 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.45, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
-        className="relative overflow-hidden rounded-3xl border border-slide-fg/20 bg-slide-fg/10 p-5 backdrop-blur-md"
+        className="relative overflow-hidden rounded-3xl border border-slide-fg/20 bg-slide-fg/10 p-4 backdrop-blur-md"
       >
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] font-bold uppercase tracking-widest text-slide-accent">
+          <span className="text-[10.5px] font-bold uppercase leading-tight tracking-widest text-slide-accent">
             {RELATIONSHIP_MILESTONES.officiallyDating.label}
           </span>
-          <span className="rounded-full bg-slide-fg/15 px-2.5 py-0.5 text-[11px] font-medium text-slide-fg/80">
+          <span className="shrink-0 whitespace-nowrap rounded-full bg-slide-fg/15 px-2.5 py-0.5 text-[10.5px] font-medium text-slide-fg/80">
             {formatDisplayDate(RELATIONSHIP_MILESTONES.officiallyDating.isoDate)}
           </span>
         </div>
 
         <div className="my-2 flex flex-nowrap items-baseline gap-2">
-        <AnimatedMinutesValue
+          <AnimatedMinutesValue
             target={datingTime.totalMinutes}
             duration={3.34}
             delay={0.14}
-            className="origin-left font-sans text-[clamp(2rem,9.5vw,3rem)] font-black leading-none tracking-tighter text-slide-accent tabular-nums [text-shadow:0_4px_20px_rgba(249,168,212,0.45)]"
-        />
-        <span className="shrink-0 text-xs font-extrabold uppercase tracking-wider text-slide-fg/75">
+            className="origin-left font-sans text-[clamp(1.95rem,8.8vw,2.75rem)] font-black leading-none tracking-tighter text-slide-accent tabular-nums [text-shadow:0_2px_14px_rgba(249,168,212,0.3)]"
+          />
+          <span className="shrink-0 text-[11px] font-extrabold uppercase tracking-wider text-slide-fg/75">
             minutes
-        </span>
+          </span>
         </div>
 
-        <p className="mt-1.5 text-xs tabular-nums text-slide-fg/65">
-          {datingTime.days.toLocaleString("en-US")}d · {datingTime.hours}h ·{" "}
-          {datingTime.minutes}m —{" "}
-          {RELATIONSHIP_MILESTONES.officiallyDating.sublabel}
+        <p className="mt-1 text-xs tabular-nums text-slide-fg/70">
+          <span className="font-semibold text-slide-fg/85">
+            {datingTime.days.toLocaleString("en-US")}d · {datingTime.hours}h ·{" "}
+            {datingTime.minutes}m
+          </span>{" "}
+          — {RELATIONSHIP_MILESTONES.officiallyDating.sublabel}
         </p>
       </motion.div>
 
@@ -171,7 +173,7 @@ export function DualMinutesCounter() {
         initial={{ scaleY: 0, opacity: 0 }}
         animate={{ scaleY: 1, opacity: 1 }}
         transition={{ duration: 0.35, delay: 0.22, ease: [0.22, 1, 0.36, 1] }}
-        className="mx-auto h-4 w-px origin-top bg-slide-fg/30"
+        className="mx-auto h-4 w-px origin-top bg-gradient-to-b from-pink-300/45 to-sky-300/45"
       />
 
       {/* 2. First Met (Foundation Card) */}
@@ -179,41 +181,46 @@ export function DualMinutesCounter() {
         initial={{ opacity: 0, y: 18, scale: 0.97 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.45, delay: 0.26, ease: [0.22, 1, 0.36, 1] }}
-        className="relative overflow-hidden rounded-3xl border border-slide-fg/15 bg-slide-fg/5 p-5 backdrop-blur-md"
+        className="relative overflow-hidden rounded-3xl border border-slide-fg/15 bg-slide-fg/5 p-4 backdrop-blur-md"
       >
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] font-bold uppercase tracking-widest text-slide-fg/75">
+          <span className="text-[10.5px] font-bold uppercase leading-tight tracking-widest text-slide-fg/75">
             {RELATIONSHIP_MILESTONES.firstMet.label}
           </span>
-          <span className="rounded-full bg-slide-fg/10 px-2.5 py-0.5 text-[11px] font-medium text-slide-fg/70">
+          <span className="shrink-0 whitespace-nowrap rounded-full bg-slide-fg/10 px-2.5 py-0.5 text-[10.5px] font-medium text-slide-fg/70">
             {formatDisplayDate(RELATIONSHIP_MILESTONES.firstMet.isoDate)}
           </span>
         </div>
 
         <div className="my-2 flex flex-nowrap items-baseline gap-2">
-        <AnimatedMinutesValue
+          <AnimatedMinutesValue
             target={metTime.totalMinutes}
             duration={3.34}
             delay={0.3}
-            className="origin-left font-sans text-[clamp(1.75rem,8vw,2.5rem)] font-black leading-none tracking-tighter text-sky-200 tabular-nums [text-shadow:0_4px_20px_rgba(147,197,253,0.4)]"
-        />
-        <span className="shrink-0 text-[11px] font-extrabold uppercase tracking-wider text-slide-fg/75">
+            className="origin-left font-sans text-[clamp(1.75rem,8vw,2.45rem)] font-black leading-none tracking-tighter text-sky-200 tabular-nums [text-shadow:0_2px_14px_rgba(147,197,253,0.28)]"
+          />
+          <span className="shrink-0 text-[11px] font-extrabold uppercase tracking-wider text-slide-fg/75">
             minutes
-        </span>
+          </span>
         </div>
 
-        <p className="mt-1.5 text-xs tabular-nums text-slide-fg/60">
-          {metTime.days.toLocaleString("en-US")}d · {metTime.hours}h ·{" "}
-          {metTime.minutes}m — {RELATIONSHIP_MILESTONES.firstMet.sublabel}
+        <p className="mt-1 text-xs tabular-nums text-slide-fg/65">
+          <span className="font-semibold text-slide-fg/80">
+            {metTime.days.toLocaleString("en-US")}d · {metTime.hours}h ·{" "}
+            {metTime.minutes}m
+          </span>{" "}
+          — {RELATIONSHIP_MILESTONES.firstMet.sublabel}
         </p>
       </motion.div>
+
+      {/* Floating Note */}
       <motion.div
-        initial={{ opacity: 0, y: 10, rotate: -2 }}
+        initial={{ opacity: 0, y: 10, rotate: -1.5 }}
         animate={{
           opacity: 1,
-          y: [0, -7, 0, -4, 0],
-          x: [0, 4, 0, -3, 0],
-          rotate: [-1.5, 1.5, -1, 1.2, -1.5],
+          y: [0, -4, 0, -2, 0],
+          x: [0, 2.5, 0, -2, 0],
+          rotate: [-1.2, 1.2, -0.8, 0.9, -1.2],
         }}
         transition={{
           opacity: { duration: 0.7, delay: 0.35, ease: [0.22, 1, 0.36, 1] },
@@ -233,20 +240,18 @@ export function DualMinutesCounter() {
             ease: "easeInOut",
           },
         }}
-        className="pointer-events-none relative z-10 mx-auto -mt-3 max-w-xs will-change-transform rounded-2xl border border-slide-accent/40 bg-slide-bg/90 px-4 py-2.5 text-center shadow-[0_12px_30px_-8px_rgba(244,114,182,0.35)] backdrop-blur-md"
+        className="pointer-events-none relative z-10 mx-auto mt-1 w-full max-w-xs rounded-2xl border border-slide-accent/40 bg-slide-bg/90 px-4 py-2.5 text-center shadow-[0_12px_30px_-8px_rgba(244,114,182,0.3)] backdrop-blur-md will-change-transform"
       >
-        <p className="text-[11px] font-bold uppercase tracking-widest text-slide-accent">
+        <p className="text-[10.5px] font-bold uppercase tracking-wider text-slide-accent">
           WAIT. Alvira... you were actually mine?
         </p>
-        <p className="mt-0.5 text-xs leading-relaxed text-slide-fg/90">
+        <p className="mt-0.5 text-xs leading-snug text-slide-fg/90">
           Top 0.001% of girlfriends worldwide.
         </p>
-        <p className="mt-0.5 text-xs leading-relaxed text-slide-fg/90">
+        <p className="mt-0.5 text-xs leading-snug text-slide-fg/90">
           No skips, no shuffle, no refund.
         </p>
       </motion.div>
     </div>
-
-    
   );
 }

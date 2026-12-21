@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useCallback, useRef, useState, type ReactNode } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Download, Heart, Pause, Play, RotateCcw, SkipBack, SkipForward, Share2 } from "lucide-react";
 import { CONTENT, RELATIONSHIP_MILESTONES, getMinutesSince } from "@/lib/wrapped-content";
@@ -10,6 +10,7 @@ import { CTA_STAGGER_MS, INTRO_LOCK_MS } from "./Wrapped";
 import { CachedPhoto } from "./cached-photo";
 import { Slide5Video } from "./slide5-video";
 import { isVideoUrl } from "./media-cache";
+
 
 /* All text, dates, the song and the photos come from src/lib/wrapped-content.ts */
 
@@ -158,31 +159,43 @@ export function IntroSlide({
             {CONTENT.intro.question}
           </FadeUp>
 
-          <motion.div
-            initial={false}
-            animate={{
-              opacity: ctaReady ? 1 : 0,
-              y: ctaReady ? 0 : 18,
-              scale: ctaReady ? 1 : 0.94,
-            }}
-            transition={{ duration: 0.55, ease: EASE }}
-            aria-hidden={!ctaReady}
-            className="mt-7 h-14"
-          >
-            <button
-              type="button"
-              disabled={!ctaReady}
-              tabIndex={ctaReady ? 0 : -1}
-              onClick={() => {
-                setMusic(true);
-                next();
-              }}
-              className="inline-flex h-14 items-center gap-2 rounded-full bg-slide-pop px-9 font-display text-lg font-extrabold text-ink transition-transform duration-200 hover:scale-105 active:scale-95 disabled:pointer-events-none"
-            >
-              {CONTENT.intro.button}
-              <Heart className="size-5 fill-current" />
-            </button>
-          </motion.div>
+          {/* PUT IT HERE */}
+          <div className="mt-7 flex h-14 items-center">
+            <AnimatePresence mode="wait">
+              {!ctaReady ? (
+                <motion.div
+                  key="preparing"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.3, ease: "easeOut" }}
+                  className="inline-flex items-center gap-2.5 text-sm font-bold tracking-wide text-slide-fg/75"
+                >
+                  <span className="relative flex size-2.5">
+                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-slide-pop opacity-75" />
+                    <span className="relative inline-flex size-2.5 rounded-full bg-slide-pop" />
+                  </span>
+                  Preparing your wrapped…
+                </motion.div>
+              ) : (
+                <motion.button
+                  key="cta"
+                  type="button"
+                  initial={{ opacity: 0, y: 12, scale: 0.94 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{ duration: 0.45, ease: EASE }}
+                  onClick={() => {
+                    setMusic(true);
+                    next();
+                  }}
+                  className="inline-flex h-14 items-center gap-2 rounded-full bg-slide-pop px-9 font-display text-lg font-extrabold text-ink transition-transform duration-200 hover:scale-105 active:scale-95"
+                >
+                  {CONTENT.intro.button}
+                  <Heart className="size-5 fill-current" />
+                </motion.button>
+              )}
+            </AnimatePresence>
+          </div>
         </div>
       )}
 
@@ -201,14 +214,19 @@ export function IntroSlide({
 /* ====================== SLIDE 2 — MINUTES TOGETHER ======================= */
 function MinutesSlide() {
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-3">
-      <h2 className="font-display text-2xl font-extrabold tracking-tight">
-        Time Together
-      </h2>
-      <h3 className="font-display text-xl font-extrabold tracking-tight">
-        Last Forever
-      </h3>
-      <DualMinutesCounter />
+    <div className="flex min-h-full flex-col items-center justify-center px-4 py-2">
+      <div className="mb-4 text-center">
+        <h2 className="whitespace-nowrap font-display text-[clamp(1.45rem,6.4vw,1.9rem)] font-extrabold leading-tight tracking-tight text-slide-fg">
+          Time Together
+        </h2>
+        <p className="mt-1 font-display text-sm font-bold tracking-wide text-slide-fg/70">
+          Last Forever
+        </p>
+      </div>
+
+      <div className="w-full max-w-[360px]">
+        <DualMinutesCounter />
+      </div>
     </div>
   );
 }
@@ -681,7 +699,7 @@ function MemoriesSlide() {
                 <span className="block text-[0.65rem] font-extrabold uppercase tracking-widest text-deep-blue">
                   {m.date}
                 </span>
-                <span className="block truncate text-sm font-bold leading-snug">
+                <span className="line-clamp-2 break-words text-sm font-bold leading-snug">
                   {m.caption}
                 </span>
               </figcaption>
@@ -711,11 +729,11 @@ function MemoriesSlide() {
 function AuraSlide() {
   const { aura } = CONTENT;
   return (
-    <div className="flex h-full flex-col justify-center px-6">
-      <div aria-hidden className="relative mx-auto mb-8 size-[min(44vw,11rem,20dvh)]">
+    <div className="flex min-h-full flex-col justify-center px-6 py-2">
+      <div aria-hidden className="relative mx-auto mb-5 size-[min(36vw,8.5rem,16dvh)]">
         <motion.div
-          className="aura-orb absolute -inset-8 rounded-full blur-3xl"
-          animate={{ rotate: 360, scale: [1, 1.15, 1] }}
+          className="aura-orb absolute -inset-6 rounded-full opacity-75 blur-3xl"
+          animate={{ rotate: 360, scale: [1, 1.12, 1] }}
           transition={{
             rotate: { duration: 16, repeat: Infinity, ease: "linear" },
             scale: { duration: 5, repeat: Infinity, ease: "easeInOut" },
@@ -727,20 +745,24 @@ function AuraSlide() {
           transition={{ duration: 22, repeat: Infinity, ease: "linear" }}
         />
       </div>
+
       <Eyebrow>{aura.label}</Eyebrow>
-      <h2 className="font-display text-[clamp(1.7rem,8vw,2.5rem)] font-extrabold leading-[1.05]">
+      <h2 className="mt-1 font-display text-[clamp(1.55rem,7.2vw,2.25rem)] font-extrabold leading-[1.06] tracking-tight">
         <Kinetic text={aura.lead} />
         <br />
         <Kinetic text={aura.value} delay={0.3} className="text-slide-accent" />
       </h2>
-      <ul className="mt-5 space-y-2.5">
+
+      <ul className="mt-4 space-y-2.5">
         {aura.traits.map((t, i) => (
           <li key={t.label}>
-            <div className="flex items-baseline justify-between font-display font-extrabold">
-              <span className="text-lg">{t.label}</span>
-              <span className="text-2xl text-slide-pop">{t.percent}%</span>
+            <div className="flex items-baseline justify-between gap-3 font-display font-extrabold">
+              <span className="text-base leading-none sm:text-lg">{t.label}</span>
+              <span className="text-xl leading-none text-slide-pop tabular-nums">
+                {t.percent}%
+              </span>
             </div>
-            <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-slide-fg/15">
+            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-slide-fg/15">
               <motion.div
                 className="h-full rounded-full bg-slide-pop"
                 initial={{ width: 0 }}
@@ -756,7 +778,10 @@ function AuraSlide() {
 }
 
 /* ========================= SLIDE 7 — SUMMARY CARD ======================== */
-type CardImage = { status: "preparing" } | { status: "ready"; blob: Blob } | { status: "failed" };
+type CardImage =
+  | { status: "preparing" }
+  | { status: "ready"; blob: Blob }
+  | { status: "failed" };
 
 async function renderCardTo9x16Png(
   cardEl: HTMLElement,
@@ -773,32 +798,32 @@ async function renderCardTo9x16Png(
   });
 
   function drawBlurFlower(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  radius: number,
-  petalColor: string,
-  centerColor: string,
-) {
-  ctx.save();
-  ctx.translate(cx, cy);
-
-  for (let i = 0; i < 6; i++) {
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    cy: number,
+    radius: number,
+    petalColor: string,
+    centerColor: string,
+  ) {
     ctx.save();
-    ctx.rotate((i * Math.PI) / 3);
-    ctx.fillStyle = petalColor;
+    ctx.translate(cx, cy);
+
+    for (let i = 0; i < 6; i++) {
+      ctx.save();
+      ctx.rotate((i * Math.PI) / 3);
+      ctx.fillStyle = petalColor;
+      ctx.beginPath();
+      ctx.ellipse(0, -radius * 0.55, radius * 0.34, radius * 0.55, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.fillStyle = centerColor;
     ctx.beginPath();
-    ctx.ellipse(0, -radius * 0.55, radius * 0.34, radius * 0.55, 0, 0, Math.PI * 2);
+    ctx.arc(0, 0, radius * 0.28, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
-
-  ctx.fillStyle = centerColor;
-  ctx.beginPath();
-  ctx.arc(0, 0, radius * 0.28, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-}
 
   const out = document.createElement("canvas");
   out.width = 1080;
@@ -806,7 +831,6 @@ async function renderCardTo9x16Png(
   const ctx = out.getContext("2d");
   if (!ctx) return null;
 
-  // 9:16 soft pink -> soft blue background only
   const grad = ctx.createLinearGradient(0, 0, 1080, 1920);
   grad.addColorStop(0, "#f5c2dc");
   grad.addColorStop(0.55, "#e8d5f5");
@@ -816,9 +840,8 @@ async function renderCardTo9x16Png(
   drawBlurFlower(ctx, 970, 210, 170, "rgba(236, 72, 153, 0.55)", "rgba(96, 165, 250, 0.7)");
   drawBlurFlower(ctx, 190, 1620, 185, "rgba(59, 130, 246, 0.58)", "rgba(244, 114, 182, 0.72)");
 
-  // Measure card placement first so the title shares exact x & scale
   const maxW = 1080 - 160;
-  const maxH = 1920 - 420;
+  const maxH = 1920 - 480;
   const scale = Math.min(maxW / captured.width, maxH / captured.height);
   const drawW = captured.width * scale;
   const drawH = captured.height * scale;
@@ -826,13 +849,13 @@ async function renderCardTo9x16Png(
   const titleAreaHeight = Math.max(96, Math.round(scale * 56));
   const dy = 110 + titleAreaHeight + (maxH - drawH) / 2;
 
-  // Match the on-screen header font family, weight, left edge, and relative size
   const headerEl = document.querySelector<HTMLElement>("[data-testid='wrapped-header']");
   const headerStyle = headerEl ? getComputedStyle(headerEl) : getComputedStyle(cardEl);
   const displayFont =
     getComputedStyle(document.body).getPropertyValue("--font-display").trim() ||
     headerStyle.fontFamily;
-  const titlePx = Math.round(parseFloat(headerStyle.fontSize || "20") * scale * 2);
+  const baseFontPx = parseFloat(headerStyle.fontSize || "20") || 20;
+  const titlePx = Math.max(32, Math.round(baseFontPx * scale));
 
   ctx.fillStyle = "#0f1d3a";
   ctx.textAlign = "left";
@@ -842,7 +865,25 @@ async function renderCardTo9x16Png(
 
   ctx.drawImage(captured, dx, dy, drawW, drawH);
 
-  return new Promise<Blob | null>((resolve) => out.toBlob(resolve, "image/png"));
+  // Centered footer on the exported 9:16 canvas only
+  const footerY = Math.min(1920 - 76, dy + drawH + 58);
+  const footerFontPx = Math.max(24, Math.round(scale * 13));
+
+  ctx.save();
+  ctx.fillStyle = "rgba(15, 29, 58, 0.62)";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = `600 ${footerFontPx}px ${displayFont}, system-ui, sans-serif`;
+  ctx.fillText("Top 0.01% of my year", 540, footerY);
+  ctx.restore();
+
+  return new Promise<Blob | null>((resolve) => {
+    try {
+      out.toBlob((blob) => resolve(blob), "image/png");
+    } catch {
+      resolve(null);
+    }
+  });
 }
 
 function BlurFlower({
@@ -876,36 +917,72 @@ function BlurFlower({
   );
 }
 
-function SummarySlide({ replay }: SlideProps) {
+export function SummarySlide({ replay }: SlideProps) {
   const cardRef = useRef<HTMLDivElement>(null);
+  const captureIdRef = useRef(0);
+  const manualCaptureRef = useRef<number | null>(null);
+
   const [image, setImage] = useState<CardImage>({ status: "preparing" });
+  const [canShare, setCanShare] = useState(false);
+
   const firstMetMinutes = getMinutesSince(RELATIONSHIP_MILESTONES.firstMet);
   const datingMinutes = getMinutesSince(RELATIONSHIP_MILESTONES.officiallyDating);
 
   const { song, summary, topDates, name, year } = CONTENT;
   const fileName = `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${year}-wrapped-9x16.png`;
-  const [canShare, setCanShare] = useState(false);
-  
 
-  useEffect(() => {
-    
-    let cancelled = false;
-    const timer = setTimeout(async () => {
+  const runCapture = useCallback(
+    async (captureId: number, isCancelled: () => boolean) => {
+      setImage({ status: "preparing" });
       try {
         const el = cardRef.current;
-        if (!el) return;
+        if (!el || isCancelled() || captureId !== captureIdRef.current) return;
         const blob = await renderCardTo9x16Png(el, `${name}'s Wrapped ♥`);
-        if (!cancelled) setImage(blob ? { status: "ready", blob } : { status: "failed" });
+        if (!isCancelled() && captureId === captureIdRef.current) {
+          setImage(blob ? { status: "ready", blob } : { status: "failed" });
+        }
       } catch {
-        if (!cancelled) setImage({ status: "failed" });
+        if (!isCancelled() && captureId === captureIdRef.current) {
+          setImage({ status: "failed" });
+        }
       }
-    }, 900);
+    },
+    [name],
+  );
+
+  useEffect(() => {
+    if (manualCaptureRef.current !== null) {
+      const activeId = manualCaptureRef.current;
+      manualCaptureRef.current = null;
+      if (activeId === captureIdRef.current) {
+        return;
+      }
+    }
+
+    const captureId = ++captureIdRef.current;
+    let cancelled = false;
+    setImage({ status: "preparing" });
+
+    const timer = window.setTimeout(() => {
+      void runCapture(captureId, () => cancelled);
+    }, 1050);
 
     return () => {
       cancelled = true;
-      clearTimeout(timer);
+      window.clearTimeout(timer);
     };
-  }, [song.title, song.artist, summary.loveNote, topDates, firstMetMinutes, datingMinutes]);
+  }, [
+    runCapture,
+    name,
+    year,
+    song.title,
+    song.artist,
+    song.cover,
+    summary.loveNote,
+    topDates,
+    firstMetMinutes,
+    datingMinutes,
+  ]);
 
   useEffect(() => {
     let cancelled = false;
@@ -921,8 +998,14 @@ function SummarySlide({ replay }: SlideProps) {
     };
   }, [image, fileName]);
 
+  const handleRetry = useCallback(() => {
+    const captureId = ++captureIdRef.current;
+    manualCaptureRef.current = captureId;
+    void runCapture(captureId, () => captureId !== captureIdRef.current);
+  }, [runCapture]);
+
   return (
-    <div className="relative isolate flex h-full flex-col justify-center gap-4 overflow-hidden px-5">
+    <div className="relative isolate flex min-h-full flex-col justify-center gap-3.5 overflow-hidden px-5 py-2">
       {/* Top-right sharp flower behind the card */}
       <motion.div
         aria-hidden
@@ -930,11 +1013,7 @@ function SummarySlide({ replay }: SlideProps) {
         animate={{ rotate: [12, 26, 12], x: [0, -10, 0], y: [0, 10, 0] }}
         transition={{ duration: 11, repeat: Infinity, ease: "easeInOut" }}
       >
-        <BlurFlower
-          petalColor="#ec4899"
-          centerColor="#60a5fa"
-          className="size-full opacity-55"
-        />
+        <BlurFlower petalColor="#ec4899" centerColor="#60a5fa" className="size-full opacity-55" />
       </motion.div>
 
       {/* Bottom-left sharp flower behind the Download Card button */}
@@ -944,37 +1023,37 @@ function SummarySlide({ replay }: SlideProps) {
         animate={{ rotate: [-12, -26, -12], x: [0, 10, 0], y: [0, -8, 0] }}
         transition={{ duration: 13, repeat: Infinity, ease: "easeInOut" }}
       >
-        <BlurFlower
-          petalColor="#3b82f6"
-          centerColor="#f472b6"
-          className="size-full opacity-60"
-        />
+        <BlurFlower petalColor="#3b82f6" centerColor="#f472b6" className="size-full opacity-60" />
       </motion.div>
-      
-      <motion.div
-    className="relative z-10 mx-auto w-full max-w-[320px]"
-    initial={{ opacity: 0, y: 40, rotate: 3 }}
-    animate={{ opacity: 1, y: 0, rotate: 0 }}
-    transition={{ duration: 0.7, ease: EASE }}
-  >
-    <div ref={cardRef} data-testid="summary-card" className="rounded-3xl bg-ink p-3.5 text-cream">
-      {/* Header row */}
-      <div className="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-widest">
-        <span className="text-baby-blue">{year} Wrapped</span>
-        <span className="text-soft-pink">{name} Edition</span>
-      </div>
 
-     <div className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
-            {/* Sleeve + sliding vinyl (Collector Edition, matches Slide 4 sleeve) */}
-            <div className="relative h-14 w-20 shrink-0">
+      <motion.div
+        className="relative z-10 mx-auto w-full max-w-[320px]"
+        initial={{ opacity: 0, y: 36, rotate: 2 }}
+        animate={{ opacity: 1, y: 0, rotate: 0 }}
+        transition={{ duration: 0.65, ease: EASE }}
+      >
+        <div
+          ref={cardRef}
+          data-testid="summary-card"
+          className="rounded-3xl bg-ink p-4 text-cream shadow-[0_24px_48px_-16px_rgba(15,29,58,0.65)] ring-1 ring-inset ring-white/10"
+        >
+          {/* Header row */}
+          <div className="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-widest">
+            <span className="text-baby-blue">{year} Wrapped</span>
+            <span className="text-soft-pink">{name} Edition</span>
+          </div>
+
+          {/* Top song */}
+          <div className="mt-2.5 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3.5">
+            <div className="relative h-14 w-[4.75rem] shrink-0">
               <motion.div
                 aria-hidden
                 className="pointer-events-none absolute right-0 top-1/2 z-0 size-[3.25rem] -translate-y-1/2"
                 initial={{ x: "-45%", opacity: 0 }}
                 animate={{ x: "0%", opacity: 1 }}
                 transition={{
-                  x: { delay: 0.25, duration: 0.65, ease: EASE },
-                  opacity: { delay: 0.2, duration: 0.35, ease: "easeOut" },
+                  x: { delay: 0.2, duration: 0.65, ease: EASE },
+                  opacity: { delay: 0.15, duration: 0.35, ease: "easeOut" },
                 }}
               >
                 <CollectorVinylDisc
@@ -985,11 +1064,7 @@ function SummarySlide({ replay }: SlideProps) {
               </motion.div>
 
               <div className="relative z-10 size-14 overflow-hidden rounded-[3px] shadow-[0_12px_24px_-8px_rgba(0,0,0,0.65),3px_0_10px_rgba(0,0,0,0.4)] ring-1 ring-inset ring-white/20">
-                <img
-                  src={song.cover}
-                  alt=""
-                  className="size-full object-cover"
-                />
+                <img src={song.cover} alt="" className="size-full object-cover" />
                 <div
                   aria-hidden
                   className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-ink/20 via-transparent to-cream/25"
@@ -1011,104 +1086,115 @@ function SummarySlide({ replay }: SlideProps) {
               <p className="text-[0.55rem] font-extrabold uppercase tracking-widest text-cream/60">
                 Top song
               </p>
-              <p className="font-display text-[13px] font-extrabold leading-snug text-cream">
+              <p className="font-display text-[13px] font-extrabold leading-[1.18] text-cream">
                 {song.title}
               </p>
-              <p className="text-[11px] font-semibold text-cream/70">{song.artist}</p>
+              <p className="mt-0.5 text-[11px] font-semibold text-cream/70">{song.artist}</p>
             </div>
           </div>
 
-      {/* Top date */}
-      <div className="mt-2">
-        <p className="text-[0.55rem] font-extrabold uppercase tracking-widest text-cream/60">
-          Top date
-        </p>
-        <p className="text-sm font-extrabold leading-tight">{topDates[0]}</p>
-      </div>
+          {/* Top date */}
+          <div className="mt-3">
+            <p className="text-[0.55rem] font-extrabold uppercase tracking-widest text-cream/60">
+              Top date
+            </p>
+            <p className="mt-0.5 text-sm font-extrabold leading-snug text-cream">{topDates[0]}</p>
+          </div>
 
-      {/* Milestones */}
-      <div className="mt-2 grid grid-cols-2 gap-2">
-        <div className="flex h-full flex-col justify-between rounded-2xl border border-pink-300/30 bg-pink-300/10 p-2.5 text-left">
-          <p className="min-h-[24px] text-[8.5px] font-bold uppercase leading-tight tracking-wider text-pink-200/80">
-            {RELATIONSHIP_MILESTONES.officiallyDating.label}
-          </p>
-          <div className="mt-1.5">
-            <p className="font-sans text-sm font-black leading-none tracking-tight text-pink-200 tabular-nums">
-              {datingMinutes.toLocaleString()}
+          {/* Milestones (unified surface, distinct accent text) */}
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <div className="flex h-full flex-col justify-between rounded-2xl border border-white/12 bg-white/[0.06] p-2.5 text-left">
+              <p className="min-h-[24px] text-[8.5px] font-bold uppercase leading-tight tracking-wider text-cream/65">
+                {RELATIONSHIP_MILESTONES.officiallyDating.label}
+              </p>
+              <div className="mt-1.5 flex min-w-0 items-baseline gap-1">
+                <p className="min-w-0 font-sans text-sm font-black leading-none tracking-tight text-soft-pink tabular-nums">
+                  {datingMinutes.toLocaleString()}
+                </p>
+                <span className="shrink-0 whitespace-nowrap text-[8.5px] font-extrabold uppercase tracking-wider text-cream/60">
+                  minutes
+                </span>
+              </div>
+            </div>
+
+            <div className="flex h-full flex-col justify-between rounded-2xl border border-white/12 bg-white/[0.06] p-2.5 text-left">
+              <p className="min-h-[24px] text-[8.5px] font-bold uppercase leading-tight tracking-wider text-cream/65">
+                {RELATIONSHIP_MILESTONES.firstMet.label}
+              </p>
+              <div className="mt-1.5 flex min-w-0 items-baseline gap-1">
+                <p className="min-w-0 font-sans text-sm font-black leading-none tracking-tight text-baby-blue tabular-nums">
+                  {firstMetMinutes.toLocaleString()}
+                </p>
+                <span className="shrink-0 whitespace-nowrap text-[8.5px] font-extrabold uppercase tracking-wider text-cream/60">
+                  minutes
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Love note */}
+          <div className="mt-3 rounded-2xl bg-soft-pink p-3.5 text-ink">
+            <p className="whitespace-pre-line text-[0.8rem] font-bold leading-snug">
+              {summary.loveNote}
             </p>
-            <p className="mt-0.5 text-[8.5px] font-extrabold uppercase tracking-wider text-cream/70">
-              minutes
-            </p>
+            <p className="mt-2 text-[11px] font-extrabold text-ink/80">{summary.signature}</p>
           </div>
         </div>
+      </motion.div>
 
-        <div className="flex h-full flex-col justify-between rounded-2xl border border-sky-300/30 bg-sky-300/10 p-2.5 text-left">
-          <p className="min-h-[24px] text-[8.5px] font-bold uppercase leading-tight tracking-wider text-sky-200/80">
-            {RELATIONSHIP_MILESTONES.firstMet.label}
-          </p>
-          <div className="mt-1.5">
-            <p className="font-sans text-sm font-black leading-none tracking-tight text-sky-200 tabular-nums">
-              {firstMetMinutes.toLocaleString()}
-            </p>
-            <p className="mt-0.5 text-[8.5px] font-extrabold uppercase tracking-wider text-cream/70">
-              minutes
-            </p>
+      <FadeUp delay={0.45} className="relative z-10 mx-auto w-full max-w-[320px]">
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center gap-2">
+            {image.status === "failed" ? (
+              <button
+                type="button"
+                onClick={handleRetry}
+                className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-ink px-3 text-xs font-extrabold whitespace-nowrap text-cream transition-transform hover:scale-105 active:scale-95"
+              >
+                <RotateCcw className="size-3.5 shrink-0" />
+                Retry
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={image.status !== "ready"}
+                onClick={() => {
+                  if (image.status === "ready") void deliverFile(image.blob, fileName);
+                }}
+                className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-ink px-3 text-xs font-extrabold whitespace-nowrap text-cream transition-transform enabled:hover:scale-105 enabled:active:scale-95 disabled:opacity-60"
+              >
+                <Download className="size-3.5 shrink-0" />
+                {image.status === "preparing" ? "Preparing…" : "Download"}
+              </button>
+            )}
+
+            {canShare && (
+              <button
+                type="button"
+                disabled={image.status !== "ready"}
+                onClick={() => {
+                  if (image.status === "ready") void shareFile(image.blob, fileName);
+                }}
+                aria-label="Share card"
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border-2 border-ink bg-cream/90 px-3.5 text-xs font-extrabold whitespace-nowrap text-ink transition-transform enabled:hover:scale-105 enabled:active:scale-95 disabled:opacity-60"
+              >
+                <Share2 className="size-3.5 shrink-0" />
+                Share
+              </button>
+            )}
           </div>
-        </div>
-      </div>
 
-      {/* Love note */}
-      <div className="mt-2 rounded-2xl bg-soft-pink p-3 text-ink">
-        <p className="whitespace-pre-line text-[0.8rem] font-bold leading-snug">
-          {summary.loveNote}
-        </p>
-        <p className="mt-1.5 text-[11px] font-extrabold">{summary.signature}</p>
-      </div>
-    </div>
-  </motion.div>
-
-<FadeUp delay={0.5} className="relative z-10 mx-auto w-full max-w-[320px]">
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          disabled={image.status !== "ready"}
-          onClick={() => {
-            if (image.status === "ready") void deliverFile(image.blob, fileName);
-          }}
-          className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-ink px-3 text-xs font-extrabold whitespace-nowrap text-cream transition-transform enabled:hover:scale-105 enabled:active:scale-95 disabled:opacity-60"
-        >
-          <Download className="size-3.5 shrink-0" />
-          {image.status === "preparing" ? "Preparing…" : "Download"}
-        </button>
-
-        {canShare && (
           <button
             type="button"
-            disabled={image.status !== "ready"}
-            onClick={() => {
-              if (image.status === "ready") void shareFile(image.blob, fileName);
-            }}
-            aria-label="Share card"
-            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border-2 border-ink bg-cream/80 px-3.5 text-xs font-extrabold whitespace-nowrap text-ink transition-transform enabled:hover:scale-105 enabled:active:scale-95 disabled:opacity-60"
+            onClick={replay}
+            className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-full border-2 border-ink bg-cream/40 px-3 text-xs font-extrabold whitespace-nowrap text-ink transition-transform hover:scale-105 active:scale-95"
           >
-            <Share2 className="size-3.5 shrink-0" />
-            Share
+            <RotateCcw className="size-3.5 shrink-0" />
+            Replay Wrapped
           </button>
-        )}
-      </div>
-
-      <button
-        type="button"
-        onClick={replay}
-        className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-full border-2 border-ink px-3 text-xs font-extrabold whitespace-nowrap text-ink transition-transform hover:scale-105 active:scale-95"
-      >
-        <RotateCcw className="size-3.5 shrink-0" />
-        Replay Wrapped
-      </button>
+        </div>
+      </FadeUp>
     </div>
-  </FadeUp>
-</div>
   );
 }
 
