@@ -25,6 +25,7 @@ export function Wrapped() {
     CONTENT.musicStartSec,
   );
   const last = SLIDES.length - 1;
+  const isIntroSlide = index === 0;
 
   // Slides start their entrance animations in the browser, once the page is ready.
   const [ready, setReady] = useState(false);
@@ -62,13 +63,10 @@ export function Wrapped() {
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
       swiped.current = true;
       const step = dx < 0 ? 1 : -1;
-      if (index === 0 && step > 0) {
-        setOn(true);
-      }
       go(step);
     }
   };
-const onClick = (e: MouseEvent<HTMLDivElement>) => {
+  const onClick = (e: MouseEvent<HTMLDivElement>) => {
     if (swiped.current) {
       swiped.current = false;
       return;
@@ -76,9 +74,6 @@ const onClick = (e: MouseEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest("button, a")) return;
     const box = e.currentTarget.getBoundingClientRect();
     const step = e.clientX - box.left < box.width * 0.35 ? -1 : 1;
-    if (index === 0 && step > 0) {
-      setOn(true);
-    }
     go(step);
   };
 
@@ -87,11 +82,8 @@ const onClick = (e: MouseEvent<HTMLDivElement>) => {
   const Slide = slide.Component;
 
   const goNext = useCallback(() => {
-  if (index === 0) {
-    setOn(true);
-  }
-  go(1);
-}, [go, index, setOn]);
+    go(1);
+  }, [go]);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -150,16 +142,18 @@ const onClick = (e: MouseEvent<HTMLDivElement>) => {
               <span className="font-display text-sm font-extrabold tracking-tight">
                 {CONTENT.name}'s Wrapped <span className="text-slide-accent">♥</span>
               </span>
-              {/* music toggle */}
-              <button
-                type="button"
-                onClick={() => setOn(!playing)}
-                aria-label={playing ? "Mute music" : "Unmute music"}
-                aria-pressed={playing}
-                className="pointer-events-auto grid size-10 place-items-center rounded-full bg-slide-fg/15 backdrop-blur-sm transition-transform hover:scale-110 active:scale-95"
-              >
-                {playing ? <Volume2 className="size-5" /> : <VolumeX className="size-5" />}
-              </button>
+              {/* music toggle (hidden on Slide 1) */}
+              {!isIntroSlide && (
+                <button
+                  type="button"
+                  onClick={() => setOn(!playing)}
+                  aria-label={playing ? "Mute music" : "Unmute music"}
+                  aria-pressed={playing}
+                  className="pointer-events-auto grid size-10 place-items-center rounded-full bg-slide-fg/15 backdrop-blur-sm transition-transform hover:scale-110 active:scale-95"
+                >
+                  {playing ? <Volume2 className="size-5" /> : <VolumeX className="size-5" />}
+                </button>
+              )}
             </div>
           </header>
 
