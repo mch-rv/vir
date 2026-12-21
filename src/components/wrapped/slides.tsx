@@ -15,6 +15,7 @@ import type { MusicTrack } from "./use-music";
     musicOn: boolean;
     setMusic: (on: boolean) => void;
     musicTrack?: MusicTrack;
+    onAudioModalDismiss?: () => void
   };
 
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -82,7 +83,7 @@ function Eyebrow({ children }: { children: ReactNode }) {
 }
 
 /* ============================ SLIDE 1 — INTRO ============================ */
-function IntroSlide({ next, setMusic }: SlideProps) {
+function IntroSlide({ next, setMusic, onAudioModalDismiss }: SlideProps) {
   const [showAudioReminder, setShowAudioReminder] = useState(true);
   return (
     <div className="relative flex h-full flex-col justify-end px-6 pb-6">
@@ -146,7 +147,10 @@ function IntroSlide({ next, setMusic }: SlideProps) {
 
       <AudioReminderModal
         open={showAudioReminder}
-        onDismiss={() => setShowAudioReminder(false)}
+        onDismiss={() => {
+          setShowAudioReminder(false);
+          onAudioModalDismiss?.();
+        }}
       />
     </div>
   );
@@ -761,49 +765,67 @@ function SummarySlide({ replay }: SlideProps) {
       </div>
 
      <div className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
-  {/* Sleeve + sliding vinyl */}
-  <div className="relative flex items-center pr-4">
-    {/* Vinyl disc sliding out to the right on mount, then spinning */}
-    <motion.div
-      aria-hidden
-      className="pointer-events-none absolute left-2 top-1/2 z-0 size-12 -translate-y-1/2"
-      initial={{ x: 0, opacity: 0, rotate: 0 }}
-      animate={{ x: 24, opacity: 1, rotate: 360 }}
-      transition={{
-        x: { delay: 0.35, duration: 0.65, ease: EASE },
-        opacity: { delay: 0.3, duration: 0.35, ease: "easeOut" },
-        rotate: { delay: 0.45, duration: 7, repeat: Infinity, ease: "linear" },
-      }}
-    >
-      <div className="relative size-full rounded-full bg-[#111827] shadow-md ring-1 ring-white/15">
-        {/* Grooves */}
-        <div className="absolute inset-[16%] rounded-full border border-white/10" />
-        <div className="absolute inset-[28%] rounded-full border border-white/10" />
-        {/* Center label */}
-        <div className="absolute inset-[34%] flex items-center justify-center rounded-full bg-soft-pink">
-          <div className="size-1.5 rounded-full bg-ink" />
+        {/* Sleeve + sliding vinyl (matches Slide 4 styling & stays slid out for export) */}
+        <div className="relative h-14 w-20 shrink-0">
+          {/* Vinyl disc */}
+          <motion.div
+            aria-hidden
+            className="pointer-events-none absolute right-0 top-1/2 z-0 size-13 -translate-y-1/2"
+            initial={{ x: "-45%", opacity: 0, rotate: 0 }}
+            animate={{ x: "0%", opacity: 1, rotate: 360 }}
+            transition={{
+              x: { delay: 0.25, duration: 0.65, ease: EASE },
+              opacity: { delay: 0.2, duration: 0.35, ease: "easeOut" },
+              rotate: { delay: 0.35, duration: 7, repeat: Infinity, ease: "linear" },
+            }}
+          >
+            <div
+              className="relative size-full overflow-hidden rounded-full shadow-md ring-1 ring-cream/25"
+              style={{
+                background: "linear-gradient(180deg, #93c5fd 0%, #93c5fd 50%, #111827 50%, #111827 100%)",
+              }}
+            >
+              <div className="absolute inset-[18%] rounded-full border border-soft-pink/70" />
+              <div className="absolute inset-[34%] flex items-center justify-center rounded-full bg-cream">
+                <div className="size-2 rounded-full bg-ink" />
+              </div>
+            </div>
+          </motion.div>
+
+          {/* Album sleeve matching Slide 4 */}
+          <div className="relative z-10 size-14 overflow-hidden rounded-[3px] shadow-[0_12px_24px_-8px_rgba(0,0,0,0.65),3px_0_10px_rgba(0,0,0,0.4)] ring-1 ring-inset ring-white/20">
+            <img
+              src={song.cover}
+              alt=""
+              className="size-full object-cover"
+            />
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-ink/20 via-transparent to-cream/25"
+            />
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-y-0 left-0 w-1 bg-gradient-to-r from-black/35 to-transparent"
+            />
+            <span
+              aria-hidden
+              className="pointer-events-none absolute bottom-1 left-1 rounded bg-ink/65 px-1 py-0.5 text-[6px] font-bold uppercase tracking-[0.14em] text-cream/85"
+            >
+              LP · 26
+            </span>
+          </div>
+        </div>
+
+        <div className="min-w-0">
+          <p className="text-[0.55rem] font-extrabold uppercase tracking-widest text-cream/60">
+            Top song
+          </p>
+          <p className="font-display text-[13px] font-extrabold leading-snug text-cream">
+            {song.title}
+          </p>
+          <p className="text-[11px] font-semibold text-cream/70">{song.artist}</p>
         </div>
       </div>
-    </motion.div>
-
-    {/* Album cover sleeve */}
-    <img
-      src={song.cover}
-      alt=""
-      className="relative z-10 size-13 rounded object-cover shadow-lg ring-1 ring-white/15"
-    />
-  </div>
-
-  <div className="min-w-0">
-    <p className="text-[0.55rem] font-extrabold uppercase tracking-widest text-cream/60">
-      Top song
-    </p>
-    <p className="font-display text-[13px] font-extrabold leading-snug text-cream">
-      {song.title}
-    </p>
-    <p className="text-[11px] font-semibold text-cream/70">{song.artist}</p>
-  </div>
-</div>
 
       {/* Top date */}
       <div className="mt-2">

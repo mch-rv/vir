@@ -20,44 +20,119 @@ const slideMotion = {
 
 export function Wrapped() {
   const [[index, dir], setPosition] = useState<[number, number]>([0, 1]);
+  const [audioModalOpen, setAudioModalOpen] = useState(true);
   const { playing, setOn, track } = useMusic(
     CONTENT.musicUrl,
     CONTENT.musicStartSec,
   );
   const last = SLIDES.length - 1;
   const isIntroSlide = index === 0;
+  const isBlockedByAudioModal = audioModalOpen && isIntroSlide;
+
+  // Track one-time auto-start and explicit user mutes so gestures don't fight manual toggles.
+  const hasAutoStarted = useRef(false);
+  const userMuted = useRef(false);
+
+  const setMusic = useCallback(
+    (on: boolean) => {
+      if (!on) {
+        userMuted.current = true;
+        hasAutoStarted.current = true;
+      } else {
+        userMuted.current = false;
+        hasAutoStarted.current = true;
+      }
+      setOn(on);
+    },
+    [setOn],
+  );
+
+  const ensureMusicStarted = useCallback(() => {
+    if (hasAutoStarted.current || userMuted.current) return;
+    hasAutoStarted.current = true;
+    if (!playing) {
+      setOn(true);
+    }
+  }, [playing, setOn]);
 
   // Slides start their entrance animations in the browser, once the page is ready.
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
 
   const go = useCallback(
-    (step: number) => setPosition(([i]) => [Math.min(last, Math.max(0, i + step)), step]),
-    [last],
+    (step: number) => {
+      if (audioModalOpen && index === 0) return;
+      setPosition(([i]) => {
+        const nextIndex = Math.min(last, Math.max(0, i + step));
+        if (nextIndex >= 1) {
+          ensureMusicStarted();
+        }
+        return [nextIndex, step];
+      });
+    },
+    [audioModalOpen, ensureMusicStarted, index, last],
   );
-  const replay = useCallback(() => setPosition([0, -1]), []);
+
+  const replay = useCallback(() => {
+    setAudioModalOpen(true);
+    setPosition([0, -1]);
+  }, []);
+
+  // Also ensure music starts if index ever lands on Slide 2+ directly.
+  useEffect(() => {
+    if (index >= 1) {
+      ensureMusicStarted();
+    }
+  }, [index, ensureMusicStarted]);
+
+  // First user gesture (tap, click, or key press) unlocks and starts music once,
+  // ignoring interactions with the AudioReminderModal.
+  useEffect(() => {
+    const isInsideAudioModal = (target: EventTarget | null) =>
+      target instanceof Element && Boolean(target.closest("[data-audio-modal]"));
+
+    const onFirstGesture = (e: Event) => {
+      if (isInsideAudioModal(e.target)) return;
+      ensureMusicStarted();
+    };
+
+    const options = { capture: true } as const;
+    window.addEventListener("pointerdown", onFirstGesture, options);
+    window.addEventListener("keydown", onFirstGesture, options);
+
+    return () => {
+      window.removeEventListener("pointerdown", onFirstGesture, options);
+      window.removeEventListener("keydown", onFirstGesture, options);
+    };
+  }, [ensureMusicStarted]);
 
   // keyboard: ← →
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (isBlockedByAudioModal) return;
       if (e.key === "ArrowRight") go(1);
       if (e.key === "ArrowLeft") go(-1);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [go]);
+  }, [go, isBlockedByAudioModal]);
 
   // swipe + tap left/right
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const swiped = useRef(false);
   const onPointerDown = (e: PointerEvent) => {
+    const insideModal =
+      e.target instanceof Element && Boolean(e.target.closest("[data-audio-modal]"));
+    if (!insideModal && !isBlockedByAudioModal) {
+      ensureMusicStarted();
+    }
     touchStart.current = { x: e.clientX, y: e.clientY };
     swiped.current = false;
   };
   const onPointerUp = (e: PointerEvent) => {
     const start = touchStart.current;
     touchStart.current = null;
-    if (!start) return;
+    if (!start || isBlockedByAudioModal) return;
     const dx = e.clientX - start.x;
     const dy = e.clientY - start.y;
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
@@ -71,7 +146,8 @@ export function Wrapped() {
       swiped.current = false;
       return;
     }
-    if ((e.target as HTMLElement).closest("button, a")) return;
+    if (isBlockedByAudioModal) return;
+    if ((e.target as HTMLElement).closest("button, a, [data-audio-modal]")) return;
     const box = e.currentTarget.getBoundingClientRect();
     const step = e.clientX - box.left < box.width * 0.35 ? -1 : 1;
     go(step);
@@ -82,8 +158,10 @@ export function Wrapped() {
   const Slide = slide.Component;
 
   const goNext = useCallback(() => {
+    if (isBlockedByAudioModal) return;
+    ensureMusicStarted();
     go(1);
-  }, [go]);
+  }, [ensureMusicStarted, go, isBlockedByAudioModal]);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -114,8 +192,9 @@ export function Wrapped() {
                   next={() => go(1)}
                   replay={replay}
                   musicOn={playing}
-                  setMusic={setOn}
+                  setMusic={setMusic}
                   musicTrack={track}
+                  onAudioModalDismiss={() => setAudioModalOpen(false)}
                 />
               </motion.section>
             )}
@@ -146,7 +225,7 @@ export function Wrapped() {
               {!isIntroSlide && (
                 <button
                   type="button"
-                  onClick={() => setOn(!playing)}
+                  onClick={() => setMusic(!playing)}
                   aria-label={playing ? "Mute music" : "Unmute music"}
                   aria-pressed={playing}
                   className="pointer-events-auto grid size-10 place-items-center rounded-full bg-slide-fg/15 backdrop-blur-sm transition-transform hover:scale-110 active:scale-95"
@@ -162,7 +241,7 @@ export function Wrapped() {
             <button
               type="button"
               onClick={() => go(-1)}
-              disabled={index === 0}
+              disabled={index === 0 || isBlockedByAudioModal}
               aria-label="Previous slide"
               className="pointer-events-auto grid size-10 place-items-center rounded-full bg-slide-fg/15 transition-opacity disabled:opacity-0"
             >
@@ -174,7 +253,7 @@ export function Wrapped() {
             <button
               type="button"
               onClick={goNext}
-              disabled={index === last}
+              disabled={index === last || isBlockedByAudioModal}
               aria-label="Next slide"
               className="pointer-events-auto grid size-10 place-items-center rounded-full bg-slide-fg/15 transition-opacity disabled:opacity-0"
             >

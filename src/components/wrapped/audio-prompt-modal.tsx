@@ -11,6 +11,7 @@ export function AudioReminderModal({ open, onDismiss }: AudioReminderModalProps)
     <AnimatePresence>
       {open && (
         <motion.div
+          data-audio-modal
           role="dialog"
           aria-modal="true"
           aria-labelledby="audio-reminder-title"
