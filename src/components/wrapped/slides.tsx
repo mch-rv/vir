@@ -4,6 +4,7 @@ import { Download, Heart, Pause, Play, RotateCcw, SkipBack, SkipForward, Share2 
 import { CONTENT, RELATIONSHIP_MILESTONES, getMinutesSince } from "@/lib/wrapped-content";
 import { canShareFile, deliverFile, shareFile } from "@/lib/download";
 import { DualMinutesCounter } from "./DualMinutesCounter";
+import { AudioReminderModal } from "./audio-prompt-modal";
 import type { MusicTrack } from "./use-music";
 
 /* All text, dates, the song and the photos come from src/lib/wrapped-content.ts */
@@ -82,9 +83,10 @@ function Eyebrow({ children }: { children: ReactNode }) {
 
 /* ============================ SLIDE 1 — INTRO ============================ */
 function IntroSlide({ next, setMusic }: SlideProps) {
+  const [showAudioReminder, setShowAudioReminder] = useState(true);
   return (
     <div className="relative flex h-full flex-col justify-end px-6 pb-6">
-      {/* animated geometric shapes */}
+      {/* Background shapes keep animating softly behind the modal */}
       <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
         <motion.div
           className="absolute -right-24 -top-16 size-64 rounded-full bg-slide-accent"
@@ -113,29 +115,39 @@ function IntroSlide({ next, setMusic }: SlideProps) {
         />
       </div>
 
-      <div className="relative">
-        <h1 className="font-display text-[clamp(2.1rem,10.5vw,3.1rem)] font-extrabold leading-[0.98] tracking-tight">
-          <Kinetic text={`Your ${CONTENT.year} Wrapped:`} />
-          <br />
-          <Kinetic text={`${CONTENT.name} Edition`} delay={0.3} className="text-slide-accent" />
-        </h1>
-        <FadeUp delay={0.9} className="mt-5 max-w-xs text-lg font-semibold leading-snug">
-          {CONTENT.intro.question}
-        </FadeUp>
-        <FadeUp delay={1.15} className="mt-7">
-          <button
-            type="button"
-            onClick={() => {
-              setMusic(true);
-              next();
-            }}
-            className="inline-flex h-14 items-center gap-2 rounded-full bg-slide-pop px-9 font-display text-lg font-extrabold text-ink transition-transform hover:scale-105 active:scale-95"
-          >
-            {CONTENT.intro.button}
-            <Heart className="size-5 fill-current" />
-          </button>
-        </FadeUp>
-      </div>
+      {/* Wait until the modal is dismissed before mounting the text & CTA animations */}
+      {!showAudioReminder && (
+        <div className="relative">
+          <h1 className="font-display text-[clamp(2.1rem,10.5vw,3.1rem)] font-extrabold leading-[0.98] tracking-tight">
+            <Kinetic text={`Your ${CONTENT.year} Wrapped:`} />
+            <br />
+            <Kinetic text={`${CONTENT.name} Edition`} delay={0.3} className="text-slide-accent" />
+          </h1>
+
+          <FadeUp delay={0.9} className="mt-5 max-w-xs text-lg font-semibold leading-snug">
+            {CONTENT.intro.question}
+          </FadeUp>
+
+          <FadeUp delay={1.15} className="mt-7">
+            <button
+              type="button"
+              onClick={() => {
+                setMusic(true);
+                next();
+              }}
+              className="inline-flex h-14 items-center gap-2 rounded-full bg-slide-pop px-9 font-display text-lg font-extrabold text-ink transition-transform hover:scale-105 active:scale-95"
+            >
+              {CONTENT.intro.button}
+              <Heart className="size-5 fill-current" />
+            </button>
+          </FadeUp>
+        </div>
+      )}
+
+      <AudioReminderModal
+        open={showAudioReminder}
+        onDismiss={() => setShowAudioReminder(false)}
+      />
     </div>
   );
 }

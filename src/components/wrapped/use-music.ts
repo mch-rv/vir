@@ -11,6 +11,11 @@ export type MusicTrack = {
   currentTimeSec: number;
 };
 
+type AudioGraph = {
+  ctx: AudioContext;
+  gain: GainNode;
+};
+
 type Player = {
   start: () => void;
   stop: () => void;
@@ -94,7 +99,35 @@ function createFilePlayer(url: string): Player {
   const audio = new Audio(url);
   audio.preload = "metadata";
   audio.loop = true;
-  audio.volume = 0.7;
+
+  let graph: AudioGraph | null = null;
+  let stopTimer: number | null = null;
+
+  const ensureGraph = (): AudioGraph | null => {
+    if (graph) return graph;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext })
+        .webkitAudioContext;
+    if (!AudioCtx) return null;
+
+    const ctx = new AudioCtx();
+    const source = ctx.createMediaElementSource(audio);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+    source.connect(gain).connect(ctx.destination);
+    graph = { ctx, gain };
+    return graph;
+  };
+
+  const fadeTo = (target: number, durationSec: number) => {
+    if (!graph) return;
+    const { ctx, gain } = graph;
+    const now = ctx.currentTime;
+    gain.gain.cancelScheduledValues(now);
+    gain.gain.setValueAtTime(Math.max(gain.gain.value, 0.0001), now);
+    gain.gain.exponentialRampToValueAtTime(Math.max(target, 0.0001), now + durationSec);
+  };
 
   const readTrack = (): MusicTrack => ({
     durationSec:
@@ -103,11 +136,53 @@ function createFilePlayer(url: string): Player {
   });
 
   return {
-    start: () => void audio.play().catch(() => undefined),
-    stop: () => audio.pause(),
-    dispose: () => {
+    start() {
+      if (stopTimer !== null) {
+        window.clearTimeout(stopTimer);
+        stopTimer = null;
+      }
+
+      const g = ensureGraph();
+      if (g && g.ctx.state === "suspended") {
+        void g.ctx.resume().catch(() => undefined);
+      }
+
+      if (g) {
+        g.gain.gain.cancelScheduledValues(g.ctx.currentTime);
+        g.gain.gain.setValueAtTime(0.0001, g.ctx.currentTime);
+      }
+
+      void audio.play().then(
+        () => fadeTo(0.7, 1.5), // Smooth 1.5s fade-in to your original 0.7 level
+        () => undefined,
+      );
+    },
+    stop() {
+      if (stopTimer !== null) {
+        window.clearTimeout(stopTimer);
+        stopTimer = null;
+      }
+
+      if (graph) {
+        fadeTo(0.0001, 0.45);
+        stopTimer = window.setTimeout(() => {
+          audio.pause();
+        }, 480);
+      } else {
+        audio.pause();
+      }
+    },
+    dispose() {
+      if (stopTimer !== null) {
+        window.clearTimeout(stopTimer);
+        stopTimer = null;
+      }
       audio.pause();
       audio.src = "";
+      if (graph) {
+        void graph.ctx.close().catch(() => undefined);
+        graph = null;
+      }
     },
     getTrack: readTrack,
     subscribe(listener) {
