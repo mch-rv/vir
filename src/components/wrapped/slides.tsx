@@ -258,15 +258,25 @@ function SongSlide({ musicOn, setMusic, musicTrack, next }: SlideProps) {
       <Eyebrow>Top song</Eyebrow>
       <motion.div
         className="rounded-3xl bg-slide-fg/10 p-5"
-        initial={{ opacity: 0, y: 40, rotate: -3 }}
-        animate={{ opacity: 1, y: 0, rotate: 0 }}
-        transition={{ delay: 0.2, duration: 0.7, ease: EASE }}
+        initial={{ opacity: 0, y: 24 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.15, duration: 0.55, ease: EASE }}
       >
-        {/* cover + spinning vinyl */}
+        {/* cover + sliding/spinning vinyl */}
         <div className="relative mx-auto aspect-[16/10] w-full max-w-56">
-          <div
+          {/* Vinyl slides out from behind the locked sleeve */}
+          <motion.div
             aria-hidden
-            className="absolute right-0 top-1/2 aspect-square h-[92%] -translate-y-1/2"
+            className="absolute right-1 top-1/2 z-0 aspect-square h-[92%] -translate-y-1/2"
+            initial={{ x: "-48%", opacity: 0 }}
+            animate={{
+              x: musicOn ? "10%" : "0%",
+              opacity: 1,
+            }}
+            transition={{
+              x: { delay: 0.35, duration: 0.85, ease: EASE },
+              opacity: { delay: 0.25, duration: 0.45, ease: EASE },
+            }}
           >
             <div
               className="vinyl-grooves vinyl-spin relative size-full rounded-full shadow-lg"
@@ -281,13 +291,34 @@ function SongSlide({ musicOn, setMusic, musicTrack, next }: SlideProps) {
               />
               <span className="absolute left-1/2 top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink" />
             </div>
+          </motion.div>
+
+          {/* Album sleeve pinned with exact box dimensions */}
+          <div className="group/sleeve absolute left-0 top-0 z-10 aspect-square h-full overflow-hidden rounded-[3px] shadow-[0_18px_32px_-10px_rgba(0,0,0,0.65),4px_0_12px_rgba(0,0,0,0.4)] ring-1 ring-inset ring-white/20">
+            <img
+              src={song.cover}
+              alt={`Cover art for ${song.title}`}
+              className="size-full object-cover"
+            />
+            {/* Laminated sheen */}
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-ink/20 via-transparent to-cream/25"
+            />
+            {/* Cardboard spine crease on the left */}
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-y-0 left-0 w-1.5 bg-gradient-to-r from-black/35 to-transparent"
+            />
+            {/* Tiny sleeve stamp in the bottom-left corner */}
+            <span
+              aria-hidden
+              className="pointer-events-none absolute bottom-1.5 left-1.5 rounded bg-ink/65 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-[0.18em] text-cream/85 backdrop-blur-[2px]"
+            >
+              LP · 26
+            </span>
           </div>
-          <img
-            src={song.cover}
-            alt={`Cover art for ${song.title}`}
-            className="relative z-10 aspect-square h-full rounded-xl object-cover shadow-2xl"
-          />
-        </div>
+        </div>  
 
         <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
           <div className="min-w-0">
