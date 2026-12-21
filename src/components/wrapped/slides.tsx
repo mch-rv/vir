@@ -21,7 +21,6 @@ export type SlideProps = {
   onAudioModalDismiss?: (enableMusic?: boolean) => void;
   fontReady?: boolean;
 };
-
 const EASE = [0.22, 1, 0.36, 1] as const;
 
 /** Words that slide up one after another. */
@@ -97,6 +96,7 @@ export function IntroSlide({
   audioModalOpen = true,
   fontReady = true,
   onAudioModalDismiss,
+  onEnterFullscreen,
 }: SlideProps) {
   const [ctaReady, setCtaReady] = useState(false);
 
@@ -185,8 +185,10 @@ export function IntroSlide({
 
       <AudioReminderModal
         open={audioModalOpen}
+        onEnterFullscreen={onEnterFullscreen}
         onDismiss={() => {
           onAudioModalDismiss?.(true);
+          setMusic
         }}
       />
     </div>

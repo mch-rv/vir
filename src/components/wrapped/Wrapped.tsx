@@ -110,6 +110,16 @@ export function Wrapped() {
   const stageRef = useRef<HTMLDivElement>(null);
   const preloadedMediaRef = useRef(false);
 
+  const enterFullscreen = useCallback(() => {
+    if (typeof document === "undefined") return;
+    if (document.fullscreenElement) return;
+
+    const target = document.documentElement; // or stageRef.current
+    void target.requestFullscreen?.().catch(() => {
+      // Ignore if blocked by sandboxed iframe or browser policy
+    });
+  }, []);
+
   const { playing, setOn, track } = useMusic(
     CONTENT.musicUrl,
     CONTENT.musicStartSec,
@@ -351,6 +361,7 @@ export function Wrapped() {
                   audioModalOpen={audioModalOpen}
                   fontReady={fontReady}
                   onAudioModalDismiss={(enableMusic = true) => handleAudioModalDismiss(enableMusic)}
+                  onEnterFullscreen={enterFullscreen}
                 />
               </motion.section>
             )}
