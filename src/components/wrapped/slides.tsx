@@ -136,11 +136,10 @@ function IntroSlide({
             {CONTENT.intro.question}
           </FadeUp>
 
-          <FadeUp delay={1.15} className="mt-7">
+          <FadeUp delay={5} className="mt-7">
             <button
               type="button"
               onClick={() => {
-                setMusic(true);
                 next();
               }}
               className="inline-flex h-14 items-center gap-2 rounded-full bg-slide-pop px-9 font-display text-lg font-extrabold text-ink transition-transform hover:scale-105 active:scale-95"
