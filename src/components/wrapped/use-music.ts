@@ -100,7 +100,7 @@ function createSynth(): Player {
 
 function createFilePlayer(url: string, initialOffsetSec = 0): Player {
   const audio = new Audio(url);
-  audio.preload = "metadata";
+  audio.preload = "auto";
   audio.loop = true;
   audio.volume = 0;
 
@@ -108,9 +108,16 @@ function createFilePlayer(url: string, initialOffsetSec = 0): Player {
   let pendingSeekListener: (() => void) | null = null;
   let hasAppliedInitialOffset = false;
   let fadeRafId: number | null = null;
+  let retryCleanup: (() => void) | null = null;
   let playToken = 0;
 
+  const clearRetry = () => {
+    retryCleanup?.();
+    retryCleanup = null;
+  };
+
   const cancelFade = () => {
+    clearRetry();
     if (fadeRafId !== null) {
       window.cancelAnimationFrame(fadeRafId);
       fadeRafId = null;
@@ -214,19 +221,49 @@ function createFilePlayer(url: string, initialOffsetSec = 0): Player {
         }
       }
 
-      void audio
-        .play()
-        .then(() => {
-          if (token !== playToken) return;
-          rampVolume(TARGET_VOLUME, FADE_IN_MS);
-        })
-        .catch(() => {
-          if (token !== playToken) return;
-          audio.volume = TARGET_VOLUME;
-        });
+      const attemptPlay = () => {
+        void audio
+          .play()
+          .then(() => {
+            if (token !== playToken) return;
+            rampVolume(TARGET_VOLUME, FADE_IN_MS);
+          })
+          .catch(() => {
+            if (token !== playToken) return;
+            clearRetry();
+
+            const retry = () => {
+              clearRetry();
+              if (token !== playToken) return;
+              void audio
+                .play()
+                .then(() => {
+                  if (token === playToken) {
+                    rampVolume(TARGET_VOLUME, FADE_IN_MS);
+                  }
+                })
+                .catch(() => {});
+            };
+
+            audio.addEventListener("canplay", retry, { once: true });
+            window.addEventListener("pointerdown", retry, {
+              once: true,
+              capture: true,
+            });
+            retryCleanup = () => {
+              audio.removeEventListener("canplay", retry);
+              window.removeEventListener("pointerdown", retry, {
+                capture: true,
+              });
+            };
+          });
+      };
+
+      attemptPlay();
     },
     stop() {
       playToken += 1;
+      clearRetry();
       rampVolume(0, FADE_OUT_MS, () => {
         audio.pause();
       });
@@ -248,14 +285,20 @@ function createFilePlayer(url: string, initialOffsetSec = 0): Player {
     getTrack: readTrack,
     subscribe(listener) {
       const emit = () => listener(readTrack());
+      const onPlay = () => emit();
+      const onPause = () => emit();
       audio.addEventListener("loadedmetadata", emit);
       audio.addEventListener("durationchange", emit);
       audio.addEventListener("timeupdate", emit);
+      audio.addEventListener("play", onPlay);
+      audio.addEventListener("pause", onPause);
       emit();
       return () => {
         audio.removeEventListener("loadedmetadata", emit);
         audio.removeEventListener("durationchange", emit);
         audio.removeEventListener("timeupdate", emit);
+        audio.removeEventListener("play", onPlay);
+        audio.removeEventListener("pause", onPause);
       };
     },
   };
@@ -265,6 +308,9 @@ export function useMusic(musicUrl: string, startOffsetSec = 0) {
   const player = useRef<Player | null>(null);
   const loadedUrl = useRef<string | null>(null);
   const appliedOffset = useRef<number | null>(null);
+  const startOffsetRef = useRef(startOffsetSec);
+  startOffsetRef.current = startOffsetSec;
+
   const unsubRef = useRef<(() => void) | undefined>(undefined);
   const [playing, setPlaying] = useState(false);
   const [track, setTrack] = useState<MusicTrack>({
@@ -286,14 +332,14 @@ export function useMusic(musicUrl: string, startOffsetSec = 0) {
     player.current?.dispose();
 
     const nextPlayer = musicUrl
-      ? createFilePlayer(musicUrl, startOffsetSec)
+      ? createFilePlayer(musicUrl, startOffsetRef.current)
       : createSynth();
     player.current = nextPlayer;
     loadedUrl.current = musicUrl;
-    appliedOffset.current = startOffsetSec;
+    appliedOffset.current = startOffsetRef.current;
     unsubRef.current = attachSubscription(nextPlayer);
     return nextPlayer;
-  }, [attachSubscription, musicUrl, startOffsetSec]);
+  }, [attachSubscription, musicUrl]);
 
   // Must be called from a tap/click so the browser allows sound.
   const setOn = useCallback(
@@ -301,15 +347,16 @@ export function useMusic(musicUrl: string, startOffsetSec = 0) {
       if (on) {
         const p = ensurePlayer();
         p.start();
+        setPlaying(true);
       } else {
         player.current?.stop();
+        setPlaying(false);
       }
-      setPlaying(on);
     },
     [ensurePlayer],
   );
 
-  // Preload MP3 metadata on mount and sync offset changes without recreating the player.
+  // Preload MP3 and sync offset changes without recreating the player.
   useEffect(() => {
     if (!musicUrl) return;
     const p = ensurePlayer();

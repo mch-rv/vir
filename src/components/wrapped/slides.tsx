@@ -100,6 +100,7 @@ const PREPARING_CAPTIONS = [
   "Almost ready for you…",
 ] as const;
 
+/* ============================ SLIDE 1 — INTRO ============================ */
 export function IntroSlide({
   next,
   setMusic,
@@ -234,6 +235,7 @@ export function IntroSlide({
         open={audioModalOpen}
         onEnterFullscreen={onEnterFullscreen}
         onDismiss={() => {
+          setMusic(true);
           onAudioModalDismiss?.(true);
         }}
       />

@@ -1,10 +1,11 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { Volume2 } from "lucide-react";
+import { useRef } from "react";
 
 interface AudioReminderModalProps {
   open: boolean;
   onDismiss: () => void;
-  onEnterFullscreen?: (() => void) | undefined;
+  onEnterFullscreen?: (() => void | Promise<void>) | undefined;
 }
 
 export function AudioReminderModal({
@@ -12,13 +13,23 @@ export function AudioReminderModal({
   onDismiss,
   onEnterFullscreen,
 }: AudioReminderModalProps) {
+  const dismissingRef = useRef(false);
+
   const handleGotIt = () => {
-    onEnterFullscreen?.();
+    if (dismissingRef.current) return;
+    dismissingRef.current = true;
+
+    // Unlock/start audio in the parent via onDismiss first, then request fullscreen.
     onDismiss();
+    void Promise.resolve(onEnterFullscreen?.()).catch(() => {});
   };
 
   return (
-    <AnimatePresence>
+    <AnimatePresence
+      onExitComplete={() => {
+        dismissingRef.current = false;
+      }}
+    >
       {open && (
         <motion.div
           data-audio-modal
@@ -38,7 +49,7 @@ export function AudioReminderModal({
             transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
             className="w-full max-w-[300px] rounded-3xl border border-white/15 bg-ink p-6 text-center text-cream shadow-2xl"
           >
-            <div className="mx-auto flex size-13 items-center justify-center rounded-full bg-soft-pink/20 text-soft-pink">
+            <div className="mx-auto flex h-[3.25rem] w-[3.25rem] items-center justify-center rounded-full bg-soft-pink/20 text-soft-pink">
               <Volume2 className="size-6" />
             </div>
 
