@@ -727,7 +727,9 @@ function SummarySlide({ replay }: SlideProps) {
     <p className="text-[0.55rem] font-extrabold uppercase tracking-widest text-cream/60">
       Top song
     </p>
-    <p className="font-display text-sm font-extrabold leading-tight">{song.title}</p>
+    <p className="font-display text-[13px] font-extrabold leading-snug text-cream">
+      {song.title}
+    </p>
     <p className="text-[11px] font-semibold text-cream/70">{song.artist}</p>
   </div>
 </div>
@@ -742,28 +744,32 @@ function SummarySlide({ replay }: SlideProps) {
 
       {/* Milestones */}
       <div className="mt-2 grid grid-cols-2 gap-2">
-        <div className="rounded-2xl border border-pink-300/30 bg-pink-300/10 p-2 text-left">
-          <p className="text-[8.5px] font-bold uppercase tracking-wider text-pink-200/80">
+        <div className="flex h-full flex-col justify-between rounded-2xl border border-pink-300/30 bg-pink-300/10 p-2.5 text-left">
+          <p className="min-h-[24px] text-[8.5px] font-bold uppercase leading-tight tracking-wider text-pink-200/80">
             {RELATIONSHIP_MILESTONES.officiallyDating.label}
           </p>
-          <p className="mt-0.5 font-sans text-sm font-black leading-none tracking-tight text-pink-200 tabular-nums">
-            {datingMinutes.toLocaleString()}
-          </p>
-          <p className="mt-0.5 text-[8.5px] font-extrabold uppercase tracking-wider text-cream/70">
-            minutes
-          </p>
+          <div className="mt-1.5">
+            <p className="font-sans text-sm font-black leading-none tracking-tight text-pink-200 tabular-nums">
+              {datingMinutes.toLocaleString()}
+            </p>
+            <p className="mt-0.5 text-[8.5px] font-extrabold uppercase tracking-wider text-cream/70">
+              minutes
+            </p>
+          </div>
         </div>
 
-        <div className="rounded-2xl border border-sky-300/30 bg-sky-300/10 p-2 text-left">
-          <p className="text-[8.5px] font-bold uppercase tracking-wider text-sky-200/80">
+        <div className="flex h-full flex-col justify-between rounded-2xl border border-sky-300/30 bg-sky-300/10 p-2.5 text-left">
+          <p className="min-h-[24px] text-[8.5px] font-bold uppercase leading-tight tracking-wider text-sky-200/80">
             {RELATIONSHIP_MILESTONES.firstMet.label}
           </p>
-          <p className="mt-0.5 font-sans text-sm font-black leading-none tracking-tight text-sky-200 tabular-nums">
-            {firstMetMinutes.toLocaleString()}
-          </p>
-          <p className="mt-0.5 text-[8.5px] font-extrabold uppercase tracking-wider text-cream/70">
-            minutes
-          </p>
+          <div className="mt-1.5">
+            <p className="font-sans text-sm font-black leading-none tracking-tight text-sky-200 tabular-nums">
+              {firstMetMinutes.toLocaleString()}
+            </p>
+            <p className="mt-0.5 text-[8.5px] font-extrabold uppercase tracking-wider text-cream/70">
+              minutes
+            </p>
+          </div>
         </div>
       </div>
 
