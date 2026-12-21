@@ -192,6 +192,40 @@
   }
 }
 
+@utility vinyl-grooves {
+  background: repeating-radial-gradient(
+    circle at center,
+    oklch(0.1 0 0) 0 2px,
+    oklch(0.2 0 0) 2px 4px
+  );
+}
+
+@utility aura-orb {
+  background: conic-gradient(
+    from 0deg,
+    var(--blush),
+    var(--soft-pink),
+    var(--baby-blue),
+    var(--sky),
+    var(--rose),
+    var(--blush)
+  );
+}
+
+@keyframes vinyl-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@utility vinyl-spin {
+  animation: vinyl-spin 6s linear infinite;
+  will-change: transform;
+}
+
 .theme-midnight {
   --slide-bg: #0f1d3a;         /* Deep navy base */
   --slide-fg: #f0f9ff;

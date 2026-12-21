@@ -221,9 +221,17 @@ function TopDatesSlide() {
 
 /* ========================== SLIDE 4 — TOP SONG =========================== */
 function parseDurationToSeconds(length: string): number {
-  const parts = length.split(":").map(Number);
-  if (parts.length === 2 && parts.every((n) => Number.isFinite(n))) {
-    return parts[0] * 60 + parts[1];
+  const [rawMins, rawSecs] = length.split(":");
+  const mins = Number(rawMins);
+  const secs = Number(rawSecs);
+  if (
+    Number.isInteger(mins) &&
+    Number.isInteger(secs) &&
+    mins >= 0 &&
+    secs >= 0 &&
+    secs < 60
+  ) {
+    return mins * 60 + secs;
   }
   return 248; // 4:08 fallback
 }
@@ -235,11 +243,14 @@ function formatSeconds(totalSeconds: number): string {
   return `${mins}:${String(secs).padStart(2, "0")}`;
 }
 
-function SongSlide({ musicOn, setMusic, musicTrack }: SlideProps) {
+function SongSlide({ musicOn, setMusic, musicTrack, next }: SlideProps) {
   const { song } = CONTENT;
   const fallbackDuration = parseDurationToSeconds(song.length);
-  const durationSec = musicTrack?.durationSec ?? fallbackDuration;
-  const elapsedSec = musicTrack?.currentTimeSec ?? 0;
+  const durationSec =
+    musicTrack?.durationSec && musicTrack.durationSec > 0
+      ? musicTrack.durationSec
+      : fallbackDuration;
+  const elapsedSec = Math.min(durationSec, Math.max(0, musicTrack?.currentTimeSec ?? 0));
   const progress = durationSec > 0 ? elapsedSec / durationSec : 0;
 
   return (
@@ -253,22 +264,28 @@ function SongSlide({ musicOn, setMusic, musicTrack }: SlideProps) {
       >
         {/* cover + spinning vinyl */}
         <div className="relative mx-auto aspect-[16/10] w-full max-w-56">
-          <motion.div
-            className="vinyl-grooves absolute right-0 top-1/2 aspect-square h-[92%] -translate-y-1/2 rounded-full"
-            animate={musicOn ? { rotate: 360 } : undefined}
-            transition={{ duration: 6, repeat: Infinity, ease: "linear" }}
+          <div
+            aria-hidden
+            className="absolute right-0 top-1/2 aspect-square h-[92%] -translate-y-1/2"
           >
-            <img
-              src={song.cover}
-              alt=""
-              className="absolute left-1/2 top-1/2 size-[36%] -translate-x-1/2 -translate-y-1/2 rounded-full object-cover"
-            />
-            <span className="absolute left-1/2 top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink" />
-          </motion.div>
+            <div
+              className="vinyl-grooves vinyl-spin relative size-full rounded-full shadow-lg"
+              style={{
+                animationPlayState: musicOn ? "running" : "paused",
+              }}
+            >
+              <img
+                src={song.cover}
+                alt=""
+                className="absolute left-1/2 top-1/2 size-[36%] -translate-x-1/2 -translate-y-1/2 rounded-full object-cover ring-1 ring-ink/30"
+              />
+              <span className="absolute left-1/2 top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink" />
+            </div>
+          </div>
           <img
             src={song.cover}
             alt={`Cover art for ${song.title}`}
-            className="absolute left-0 top-0 aspect-square h-full rounded-xl object-cover shadow-2xl"
+            className="relative z-10 aspect-square h-full rounded-xl object-cover shadow-2xl"
           />
         </div>
 
@@ -292,10 +309,16 @@ function SongSlide({ musicOn, setMusic, musicTrack }: SlideProps) {
         </div>
 
         {/* play bar */}
-        <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-slide-fg/20">
+        <div
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={Math.round(durationSec)}
+          aria-valuenow={Math.round(elapsedSec)}
+          className="mt-4 h-1.5 overflow-hidden rounded-full bg-slide-fg/20"
+        >
           <div
             className="h-full origin-left rounded-full bg-slide-accent transition-[width] duration-75 ease-linear"
-            style={{ width: `${Math.min(100, Math.max(0, progress * 100))}%` }}
+            style={{ width: `${progress * 100}%` }}
           />
         </div>
         <div className="mt-1.5 flex justify-between text-xs font-semibold tabular-nums text-slide-fg/60">
@@ -304,7 +327,17 @@ function SongSlide({ musicOn, setMusic, musicTrack }: SlideProps) {
         </div>
 
         <div className="mt-2 flex items-center justify-center gap-7">
-          <SkipBack aria-hidden className="size-6 fill-current" />
+          <button
+            type="button"
+            aria-label="Restart song"
+            onClick={() => {
+              setMusic(false);
+              window.setTimeout(() => setMusic(true), 60);
+            }}
+            className="grid size-9 place-items-center rounded-full text-slide-fg/65 transition-colors hover:text-slide-fg"
+          >
+            <SkipBack className="size-5 fill-current" />
+          </button>
           <button
             type="button"
             aria-label={musicOn ? "Pause music" : "Play music"}
@@ -317,11 +350,18 @@ function SongSlide({ musicOn, setMusic, musicTrack }: SlideProps) {
               <Play className="size-6 translate-x-0.5 fill-current" />
             )}
           </button>
-          <SkipForward aria-hidden className="size-6 fill-current" />
+          <button
+            type="button"
+            aria-label="Next slide"
+            onClick={next}
+            className="grid size-9 place-items-center rounded-full text-slide-fg/65 transition-colors hover:text-slide-fg"
+          >
+            <SkipForward className="size-5 fill-current" />
+          </button>
         </div>
       </motion.div>
       <p className="mt-5 font-display text-[clamp(1.2rem,5.6vw,1.6rem)] font-extrabold leading-tight">
-        <Kinetic text={CONTENT.song.caption} delay={0.7} />
+        <Kinetic text={CONTENT.song.caption} delay={0.55} />
       </p>
     </div>
   );
