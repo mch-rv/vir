@@ -21,15 +21,16 @@ export function isMediaCached(url: string): boolean {
   return completedUrls.has(url);
 }
 
-/**
- * Starts loading a media URL asynchronously at most once per session.
- * Safe to call from effects, hover handlers, or slide mounts.
- */
 export type MediaFetchPriority = "high" | "low";
+
+export type PreloadMediaOptions = {
+  priority?: MediaFetchPriority | undefined;
+  videoPreload?: "auto" | "metadata" | undefined;
+};
 
 export function preloadMediaOnce(
   url: string,
-  options: { priority?: MediaFetchPriority; videoPreload?: "auto" | "metadata" } = {},
+  options: PreloadMediaOptions = {},
 ): Promise<void> {
   if (typeof window === "undefined" || !isMediaUrl(url)) {
     return Promise.resolve();
@@ -56,9 +57,13 @@ export function preloadMediaOnce(
       video.preload = options.videoPreload ?? "auto";
       video.muted = true;
       video.playsInline = true;
-      // Avoid CORS failures on opaque CDNs unless your server sends ACAO headers.
-      video.crossOrigin = null;
+      video.removeAttribute("crossorigin");
 
+      const cleanup = () => {
+        video.removeEventListener("canplaythrough", onReady);
+        video.removeEventListener("loadeddata", onReady);
+        video.removeEventListener("error", onError);
+      };
       const onReady = () => {
         cleanup();
         finish();
@@ -67,11 +72,6 @@ export function preloadMediaOnce(
         cleanup();
         inflightPromises.delete(url);
         resolve();
-      };
-      const cleanup = () => {
-        video.removeEventListener("canplaythrough", onReady);
-        video.removeEventListener("loadeddata", onReady);
-        video.removeEventListener("error", onError);
       };
 
       video.addEventListener("canplaythrough", onReady, { once: true });
@@ -84,7 +84,7 @@ export function preloadMediaOnce(
       return;
     }
 
-const img = new Image();
+    const img = new Image();
     img.decoding = "async";
     img.loading = "eager";
     if (options.priority) {
@@ -92,7 +92,6 @@ const img = new Image();
     }
 
     img.onload = () => {
-      // Decode off-screen so switching photos doesn't stall the main thread.
       const decodePromise =
         typeof img.decode === "function" ? img.decode().catch(() => undefined) : Promise.resolve();
       void decodePromise.finally(finish);
@@ -112,11 +111,7 @@ const img = new Image();
 
 export async function preloadMediaBatchAsync(
   urls: readonly string[],
-  options: {
-    priority?: MediaFetchPriority;
-    videoPreload?: "auto" | "metadata";
-    concurrency?: number;
-  } = {},
+  options: PreloadMediaOptions & { concurrency?: number | undefined } = {},
 ): Promise<void> {
   const unique = Array.from(new Set(urls.filter(isMediaUrl)));
   const concurrency = Math.max(1, options.concurrency ?? 4);

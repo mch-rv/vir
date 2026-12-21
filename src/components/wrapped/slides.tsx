@@ -7,6 +7,9 @@ import { DualMinutesCounter } from "./DualMinutesCounter";
 import { AudioReminderModal } from "./audio-prompt-modal";
 import type { MusicTrack } from "./use-music";
 import { CTA_STAGGER_MS, INTRO_LOCK_MS } from "./Wrapped";
+import { CachedPhoto } from "./cached-photo";
+import { Slide5Video } from "./slide5-video";
+import { isVideoUrl } from "./media-cache";
 
 /* All text, dates, the song and the photos come from src/lib/wrapped-content.ts */
 
@@ -219,45 +222,78 @@ const PILL_COLORS = [
   "bg-baby-blue text-ink ring-1 ring-ink/15",
 ];
 
+const PILL_EMOJIS = ["🌶️🥵", "🍵", "🏃", "📸", "📱"];
+
 function TopDatesSlide() {
   return (
-    <div className="flex h-full flex-col justify-center px-5 pb-16">
+    <div className="flex h-full flex-col justify-center px-5 pb-6">
       <Eyebrow>Top dates</Eyebrow>
       <h2 className="mb-4 font-display text-[clamp(1.6rem,7.5vw,2.2rem)] font-extrabold leading-[1.02]">
         <Kinetic text="Your top genres of us" />
       </h2>
-      <ol className="space-y-2">
-        {CONTENT.topDates.map((date, i) => (
-          <motion.li
-            key={date}
-            className="grid grid-cols-[2rem_minmax(0,1fr)] items-center gap-2"
-            initial={{ opacity: 0, x: -40 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.4 + i * 0.12, duration: 0.5, ease: EASE }}
-          >
-            <span className="text-center font-display text-3xl font-extrabold leading-none tabular-nums">
-              {i + 1}
-            </span>
-            <motion.span
-              className={`block w-full rounded-2xl px-3.5 py-2 font-bold leading-tight shadow-sm will-change-transform ${
-                i === 0 ? "text-sm sm:text-base" : "text-xs sm:text-sm"
-              } ${PILL_COLORS[i % PILL_COLORS.length] ?? ""}`}
-              animate={{
-                y: [0, -4, 0],
-                rotate: i % 2 === 0 ? [-1, -0.3, -1] : [1, 0.3, 1],
-              }}
-              transition={{
-                duration: 3.8 + i * 0.4,
-                delay: 0.9 + i * 0.25,
-                repeat: Infinity,
-                ease: "easeInOut",
-              }}
+
+      <ol className="space-y-2.5">
+        {CONTENT.topDates.map((date, i) => {
+          const isTop = i === 0;
+          const isTail = i >= 3;
+          const emoji = PILL_EMOJIS[i % PILL_EMOJIS.length];
+
+          return (
+            <li
+              key={date}
+              className="grid grid-cols-[2.25rem_minmax(0,1fr)] items-center gap-2.5"
             >
-              {date}
-            </motion.span>
-          </motion.li>
-        ))}
+              <motion.span
+                className={`text-center font-display font-extrabold leading-none tabular-nums ${
+                  isTop ? "text-4xl" : "text-3xl"
+                } ${isTail ? "opacity-75" : "opacity-100"}`}
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: isTail ? 0.75 : 1, x: 0 }}
+                transition={{ delay: 0.32 + i * 0.1, duration: 0.4, ease: EASE }}
+              >
+                {i + 1}
+              </motion.span>
+
+              <motion.div
+                initial={{ opacity: 0, x: -32 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.4 + i * 0.1, duration: 0.48, ease: EASE }}
+              >
+                <motion.div
+                  className={`flex w-full items-center justify-between gap-2 rounded-2xl px-4 py-2.5 font-bold leading-snug shadow-sm will-change-transform ${
+                    isTop ? "text-sm sm:text-base" : "text-xs sm:text-sm"
+                  } ${PILL_COLORS[i % PILL_COLORS.length] ?? ""}`}
+                  animate={{
+                    y: [0, -4, 0],
+                    rotate: i % 2 === 0 ? [-1, -0.3, -1] : [1, 0.3, 1],
+                  }}
+                  transition={{
+                    duration: 3.6 + i * 0.35,
+                    delay: 0.85 + i * 0.2,
+                    repeat: Infinity,
+                    ease: "easeInOut",
+                  }}
+                  whileTap={{ scale: 0.97 }}
+                >
+                  <span>{date}</span>
+                  {emoji && (
+                    <span aria-hidden className="shrink-0 text-base leading-none">
+                      {emoji}
+                    </span>
+                  )}
+                </motion.div>
+              </motion.div>
+            </li>
+          );
+        })}
       </ol>
+
+      <FadeUp
+        delay={1.05}
+        className="mt-5 text-center text-xs font-semibold text-slide-fg/60"
+      >
+        Unofficial stats · 2026 edition
+      </FadeUp>
     </div>
   );
 }
@@ -316,7 +352,7 @@ function CollectorVinylDisc({
       />
       {/* Center label with cover art */}
       <div className="absolute inset-[32%] overflow-hidden rounded-full ring-2 ring-cream/80">
-        <img src={cover} alt="" className="size-full object-cover" />
+        <CachedPhoto src={cover} alt="" className="size-full object-cover" />
       </div>
       {/* Spindle hole */}
       <div
@@ -360,233 +396,234 @@ export function SongSlide({ musicOn, setMusic, musicTrack, next }: SlideProps) {
   };
 
   return (
-<div className="flex h-full flex-col justify-center px-6">
-  <Eyebrow>Top song</Eyebrow>
+    <div className="flex h-full flex-col justify-center px-6">
+      <Eyebrow>Top song</Eyebrow>
 
-  <AnimatePresence mode="wait" initial={false}>
-    {!revealed ? (
-      /* Initial state: album sleeve shakes immediately on mount, then every 2s */
-      <motion.div
-        key="sleeve-preview"
-        initial={{ opacity: 0, scale: 0.96 }}
-        animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: 0.72, y: -12 }}
-        transition={{ duration: 0.34, ease: EASE }}
-        className="flex flex-col items-center"
-      >
-        <style>{`
-          @keyframes sleeveShake2s {
-            0%, 77.5% { transform: rotate(0deg); }
-            80% { transform: rotate(-5deg); }
-            84% { transform: rotate(5deg); }
-            88% { transform: rotate(-4deg); }
-            92% { transform: rotate(4deg); }
-            96% { transform: rotate(-2deg); }
-            100% { transform: rotate(0deg); }
-          }
-          .sleeve-shake-2s {
-            animation: sleeveShake2s 2s ease-in-out infinite;
-            transform-origin: center;
-          }
-        `}</style>
-
-        <div className="sleeve-shake-2s w-full max-w-[230px]">
-          <motion.button
-            type="button"
-            onClick={() => setRevealed(true)}
-            aria-label={`Reveal music player for ${song.title}`}
-            whileHover={{ scale: 1.03 }}
-            whileTap={{ scale: 0.96 }}
-            transition={{ duration: 0.2, ease: EASE }}
-            className="group/sleeve relative mx-auto aspect-square w-full overflow-hidden rounded-[4px] shadow-[0_24px_48px_-12px_rgba(0,0,0,0.7),4px_0_14px_rgba(0,0,0,0.4)] ring-1 ring-inset ring-white/20"
+      <AnimatePresence mode="wait" initial={false}>
+        {!revealed ? (
+          <motion.div
+            key="sleeve-preview"
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.72, y: -12 }}
+            transition={{ duration: 0.34, ease: EASE }}
+            className="flex flex-col items-center"
           >
-            <img
-              src={song.cover}
-              alt={`Cover art for ${song.title}`}
-              className="size-full object-cover"
-            />
-            {/* Laminated sheen */}
-            <div
-              aria-hidden
-              className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-ink/20 via-transparent to-cream/25"
-            />
-            {/* Cardboard spine crease on the left */}
-            <div
-              aria-hidden
-              className="pointer-events-none absolute inset-y-0 left-0 w-2 bg-gradient-to-r from-black/35 to-transparent"
-            />
-            {/* Tiny sleeve stamp in the bottom-left corner */}
-            <span
-              aria-hidden
-              className="pointer-events-none absolute bottom-2 left-2 rounded bg-ink/65 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-cream/85 backdrop-blur-[2px]"
-            >
-              LP · 26
-            </span>
-          </motion.button>
-        </div>
+            <style>{`
+              @keyframes sleeveShake2s {
+                0%, 77.5% { transform: rotate(0deg); }
+                80% { transform: rotate(-5deg); }
+                84% { transform: rotate(5deg); }
+                88% { transform: rotate(-4deg); }
+                92% { transform: rotate(4deg); }
+                96% { transform: rotate(-2deg); }
+                100% { transform: rotate(0deg); }
+              }
+              .sleeve-shake-2s {
+                animation: sleeveShake2s 2s ease-in-out infinite;
+                transform-origin: center;
+              }
+            `}</style>
 
-        <motion.p
-          aria-hidden
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: [0.45, 0.9, 0.45], y: [0, -2, 0] }}
-          transition={{
-            opacity: { delay: 0.5, duration: 2.4, repeat: Infinity, ease: "easeInOut" },
-            y: { delay: 0.5, duration: 2.4, repeat: Infinity, ease: "easeInOut" },
-          }}
-          className="pointer-events-none mt-4 text-center text-sm font-bold tracking-wide text-slide-fg/75"
-        >
-          Tap the album
-        </motion.p>
-      </motion.div>
-    ) : (
-      /* Revealed state: full music player */
-      <motion.div
-        key="music-player"
-        initial={{ opacity: 0, scale: 1.06, y: 14 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.94 }}
-        transition={{ duration: 0.42, ease: EASE }}
-      >
-        <div className="rounded-3xl bg-slide-fg/10 p-5">
-          {/* cover + sliding/spinning vinyl */}
-          <div className="relative mx-auto aspect-[16/10] w-full max-w-56">
-            <motion.div
-              aria-hidden
-              className="absolute right-1 top-1/2 z-0 aspect-square h-[92%] -translate-y-1/2"
-              initial={{ x: "-48%", opacity: 0 }}
-              animate={{
-                x: musicOn ? "10%" : "0%",
-                opacity: 1,
-              }}
-              transition={{
-                x: { delay: 0.2, duration: 0.85, ease: EASE },
-                opacity: { delay: 0.12, duration: 0.4, ease: EASE },
-              }}
-            >
-              <CollectorVinylDisc cover={song.cover} spinning={musicOn} />
-            </motion.div>
-
-            {/* Album sleeve */}
-            <div className="group/sleeve absolute left-0 top-0 z-10 aspect-square h-full overflow-hidden rounded-[3px] shadow-[0_18px_32px_-10px_rgba(0,0,0,0.65),4px_0_12px_rgba(0,0,0,0.4)] ring-1 ring-inset ring-white/20">
-              <img
-                src={song.cover}
-                alt={`Cover art for ${song.title}`}
-                className="size-full object-cover"
-              />
-              <div
-                aria-hidden
-                className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-ink/20 via-transparent to-cream/25"
-              />
-              <div
-                aria-hidden
-                className="pointer-events-none absolute inset-y-0 left-0 w-1.5 bg-gradient-to-r from-black/35 to-transparent"
-              />
-              <span
-                aria-hidden
-                className="pointer-events-none absolute bottom-1.5 left-1.5 rounded bg-ink/65 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-[0.18em] text-cream/85 backdrop-blur-[2px]"
+            <div className="sleeve-shake-2s w-full max-w-[230px]">
+              <motion.button
+                type="button"
+                onClick={() => setRevealed(true)}
+                aria-label={`Reveal music player for ${song.title}`}
+                whileHover={{ scale: 1.03 }}
+                whileTap={{ scale: 0.96 }}
+                transition={{ duration: 0.2, ease: EASE }}
+                className="relative mx-auto aspect-square w-full overflow-hidden rounded-[4px] shadow-[0_24px_48px_-12px_rgba(0,0,0,0.7),4px_0_14px_rgba(0,0,0,0.4)] ring-1 ring-inset ring-white/20"
               >
-                LP · 26
-              </span>
-            </div>
-          </div>
-
-          <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
-            <div className="min-w-0">
-              <p className="font-display text-xl font-extrabold leading-tight">{song.title}</p>
-              <p className="font-semibold text-slide-fg/70">{song.artist}</p>
-            </div>
-            {/* equalizer */}
-            <div aria-hidden className="flex h-7 shrink-0 items-end gap-1">
-              {[0, 1, 2, 3].map((i) => (
-                <motion.span
-                  key={i}
-                  className="w-1.5 origin-bottom rounded-full bg-slide-accent"
-                  style={{ height: "100%" }}
-                  animate={musicOn ? { scaleY: [0.3, 1, 0.5, 0.9, 0.3] } : { scaleY: 0.25 }}
-                  transition={{
-                    duration: 1.1,
-                    repeat: Infinity,
-                    delay: i * 0.17,
-                    ease: "easeInOut",
-                  }}
+                <CachedPhoto
+                  src={song.cover}
+                  alt={`Cover art for ${song.title}`}
+                  className="size-full object-cover"
                 />
-              ))}
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-ink/20 via-transparent to-cream/25"
+                />
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute inset-y-0 left-0 w-2 bg-gradient-to-r from-black/35 to-transparent"
+                />
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute bottom-2 left-2 rounded bg-ink/65 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-cream/85 backdrop-blur-[2px]"
+                >
+                  LP · 26
+                </span>
+              </motion.button>
             </div>
-          </div>
 
-          {/* play bar */}
-          <div
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={Math.round(durationSec)}
-            aria-valuenow={Math.round(elapsedSec)}
-            className="mt-4 h-1.5 overflow-hidden rounded-full bg-slide-fg/20"
+            <motion.p
+              aria-hidden
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: [0.45, 0.9, 0.45], y: [0, -2, 0] }}
+              transition={{
+                opacity: { delay: 0.5, duration: 2.4, repeat: Infinity, ease: "easeInOut" },
+                y: { delay: 0.5, duration: 2.4, repeat: Infinity, ease: "easeInOut" },
+              }}
+              className="pointer-events-none mt-4 text-center text-sm font-bold tracking-wide text-slide-fg/75"
+            >
+              Tap the album
+            </motion.p>
+          </motion.div>
+        ) : (
+          <motion.div
+            key="music-player"
+            initial={{ opacity: 0, scale: 1.06, y: 14 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.94 }}
+            transition={{ duration: 0.42, ease: EASE }}
           >
-            <div
-              className="h-full origin-left rounded-full bg-slide-accent transition-[width] duration-75 ease-linear"
-              style={{ width: `${progress * 100}%` }}
-            />
-          </div>
-          <div className="mt-1.5 flex justify-between text-xs font-semibold tabular-nums text-slide-fg/60">
-            <span>{formatSeconds(elapsedSec)}</span>
-            <span>{formatSeconds(durationSec)}</span>
-          </div>
+            <div className="rounded-3xl bg-slide-fg/10 p-5">
+              <div className="relative mx-auto aspect-[16/10] w-full max-w-56">
+                <motion.div
+                  aria-hidden
+                  className="absolute right-0 top-1/2 z-0 aspect-square h-[92%] -translate-y-1/2"
+                  initial={{ x: "-48%", opacity: 0 }}
+                  animate={{
+                    x: musicOn ? "14%" : "0%",
+                    opacity: 1,
+                  }}
+                  transition={{
+                    x: { delay: 0.2, duration: 0.85, ease: EASE },
+                    opacity: { delay: 0.12, duration: 0.4, ease: EASE },
+                  }}
+                >
+                  <CollectorVinylDisc cover={song.cover} spinning={musicOn} />
+                </motion.div>
 
-          <div className="mt-2 flex items-center justify-center gap-7">
-            <button
-              type="button"
-              aria-label="Restart song"
-              onClick={handleRestart}
-              className="grid size-9 place-items-center rounded-full text-slide-fg/65 transition-colors hover:text-slide-fg"
-            >
-              <SkipBack className="size-5 fill-current" />
-            </button>
-            <button
-              type="button"
-              aria-label={musicOn ? "Pause music" : "Play music"}
-              onClick={() => setMusic(!musicOn)}
-              className="grid size-12 place-items-center rounded-full bg-slide-fg text-slide-bg transition-transform hover:scale-105 active:scale-95"
-            >
-              {musicOn ? (
-                <Pause className="size-6 fill-current" />
-              ) : (
-                <Play className="size-6 translate-x-0.5 fill-current" />
-              )}
-            </button>
-            <button
-              type="button"
-              aria-label="Next slide"
-              onClick={next}
-              className="grid size-9 place-items-center rounded-full text-slide-fg/65 transition-colors hover:text-slide-fg"
-            >
-              <SkipForward className="size-5 fill-current" />
-            </button>
-          </div>
-        </div>
+                <div className="absolute left-0 top-0 z-10 aspect-square h-full overflow-hidden rounded-[3px] shadow-[0_18px_32px_-10px_rgba(0,0,0,0.65),4px_0_12px_rgba(0,0,0,0.4)] ring-1 ring-inset ring-white/20">
+                  <CachedPhoto
+                    src={song.cover}
+                    alt={`Cover art for ${song.title}`}
+                    className="size-full object-cover"
+                  />
+                  <div
+                    aria-hidden
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-ink/20 via-transparent to-cream/25"
+                  />
+                  <div
+                    aria-hidden
+                    className="pointer-events-none absolute inset-y-0 left-0 w-1.5 bg-gradient-to-r from-black/35 to-transparent"
+                  />
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute bottom-1.5 left-1.5 rounded bg-ink/65 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-[0.18em] text-cream/85 backdrop-blur-[2px]"
+                  >
+                    LP · 26
+                  </span>
+                </div>
+              </div>
 
-        <p className="mt-5 font-display text-[clamp(1.2rem,5.6vw,1.6rem)] font-extrabold leading-tight">
-          <Kinetic text={CONTENT.song.caption} delay={0.3} />
-        </p>
-      </motion.div>
-    )}
-  </AnimatePresence>
-</div>
+              <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
+                <div className="min-w-0">
+                  <p className="font-display text-xl font-extrabold leading-tight">{song.title}</p>
+                  <p className="font-semibold text-slide-fg/70">{song.artist}</p>
+                </div>
+                <div aria-hidden className="flex h-7 shrink-0 items-end gap-1">
+                  {[0, 1, 2, 3].map((i) => (
+                    <motion.span
+                      key={i}
+                      className="w-1.5 origin-bottom rounded-full bg-slide-accent"
+                      style={{ height: "100%" }}
+                      animate={musicOn ? { scaleY: [0.3, 1, 0.5, 0.9, 0.3] } : { scaleY: 0.25 }}
+                      transition={{
+                        duration: 1.1,
+                        repeat: Infinity,
+                        delay: i * 0.17,
+                        ease: "easeInOut",
+                      }}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <div
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={Math.round(durationSec)}
+                aria-valuenow={Math.round(elapsedSec)}
+                className="mt-4 h-1.5 overflow-hidden rounded-full bg-slide-fg/20"
+              >
+                <div
+                  className="h-full origin-left rounded-full bg-slide-accent transition-[width] duration-75 ease-linear"
+                  style={{ width: `${progress * 100}%` }}
+                />
+              </div>
+              <div className="mt-1.5 flex justify-between text-xs font-semibold tabular-nums text-slide-fg/60">
+                <span>{formatSeconds(elapsedSec)}</span>
+                <span>{formatSeconds(durationSec)}</span>
+              </div>
+
+              <div className="mt-2 flex items-center justify-center gap-7">
+                <button
+                  type="button"
+                  aria-label="Restart song"
+                  onClick={handleRestart}
+                  className="grid size-9 place-items-center rounded-full text-slide-fg/65 transition-colors hover:text-slide-fg"
+                >
+                  <SkipBack className="size-5 fill-current" />
+                </button>
+                <button
+                  type="button"
+                  aria-label={musicOn ? "Pause music" : "Play music"}
+                  onClick={() => setMusic(!musicOn)}
+                  className="grid size-12 place-items-center rounded-full bg-slide-fg text-slide-bg transition-transform hover:scale-105 active:scale-95"
+                >
+                  {musicOn ? (
+                    <Pause className="size-6 fill-current" />
+                  ) : (
+                    <Play className="size-6 translate-x-0.5 fill-current" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next slide"
+                  onClick={next}
+                  className="grid size-9 place-items-center rounded-full text-slide-fg/65 transition-colors hover:text-slide-fg"
+                >
+                  <SkipForward className="size-5 fill-current" />
+                </button>
+              </div>
+            </div>
+
+            <p className="mt-5 font-display text-[clamp(1.2rem,5.6vw,1.6rem)] font-extrabold leading-tight">
+              <Kinetic text={CONTENT.song.caption} delay={0.38} />
+            </p>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }
 
 /* ======================= SLIDE 5 — PHOTO & VIDEO MEMORIES ======================== */
 const STACK_ROTATION = [-3, 5, -7, 8];
 
+type MemoryItem = {
+  src: string;
+  poster?: string | undefined;
+  caption: string;
+  date: string;
+  type?: "photo" | "video" | undefined;
+};
+
 function isVideoMemory(src: string, type?: string): boolean {
   if (type === "video") return true;
-  return /\.(mp4|webm|mov|m4v|ogg)(\?.*)?$/i.test(src);
+  return isVideoUrl(src);
 }
 
 function MemoriesSlide() {
-  const { memories } = CONTENT;
+  const memories = CONTENT.memories as readonly MemoryItem[];
   const [order, setOrder] = useState(() => memories.map((_, i) => i));
+
   const top = order[0] ?? 0;
-  const cycle = () => setOrder((o) => (o.length > 1 ? [...o.slice(1), ...o.slice(0, 1)] : o));
+  const cycle = () =>
+    setOrder((o) => (o.length > 1 ? [...o.slice(1), ...o.slice(0, 1)] : o));
 
   return (
     <div className="flex h-full flex-col justify-center px-6">
@@ -599,17 +636,17 @@ function MemoriesSlide() {
         type="button"
         onClick={cycle}
         aria-label="Show next memory"
-        className="relative mx-auto mt-6 block aspect-[4/5] w-[min(70vw,17.5rem,34dvh)]"
+        className="relative mx-auto mt-6 block aspect-[4/5] w-[min(70vw,17.5rem,34dvh)] cursor-pointer rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-slide-accent"
       >
         {memories.map((m, i) => {
           const pos = order.indexOf(i);
           const isTop = pos === 0;
-          const isVideo = isVideoMemory(m.src, (m as { type?: string }).type);
+          const isVideo = isVideoMemory(m.src, m.type);
 
           return (
             <motion.figure
               key={m.src}
-              className="absolute inset-0 flex flex-col rounded-md bg-cream p-3 pb-2 text-left text-ink shadow-2xl"
+              className="absolute inset-0 flex flex-col rounded-md bg-cream p-3 pb-2 text-left text-ink shadow-2xl ring-1 ring-ink/10"
               initial={{ opacity: 0, y: 80, rotate: 0 }}
               animate={{
                 opacity: 1,
@@ -626,39 +663,27 @@ function MemoriesSlide() {
               }}
             >
               {isVideo ? (
-                <video
+                <Slide5Video
                   src={m.src}
-                  aria-label={m.caption}
-                  autoPlay={isTop}
-                  muted
-                  loop
-                  playsInline
-                  preload={isTop ? "auto" : "metadata"}
-                  className="min-h-0 w-full flex-1 rounded-sm object-cover"
-                  ref={(el) => {
-                    if (!el) return;
-                    if (isTop) {
-                      void el.play().catch(() => {});
-                    } else {
-                      el.pause();
-                      el.currentTime = 0;
-                    }
-                  }}
+                  poster={m.poster}
+                  active={isTop}
+                  className="min-h-0 w-full flex-1 rounded-sm"
                 />
               ) : (
-                <img
+                <CachedPhoto
                   src={m.src}
                   alt={m.caption}
-                  loading={i === 0 ? "eager" : "lazy"}
-                  draggable={false}
                   className="min-h-0 w-full flex-1 rounded-sm object-cover"
                 />
               )}
+
               <figcaption className="pt-2">
                 <span className="block text-[0.65rem] font-extrabold uppercase tracking-widest text-deep-blue">
                   {m.date}
                 </span>
-                <span className="block text-sm font-bold leading-snug">{m.caption}</span>
+                <span className="block truncate text-sm font-bold leading-snug">
+                  {m.caption}
+                </span>
               </figcaption>
             </motion.figure>
           );
@@ -669,7 +694,9 @@ function MemoriesSlide() {
         {memories.map((m, i) => (
           <span
             key={m.src}
-            className={`h-2 rounded-full transition-all duration-300 ${i === top ? "w-6 bg-slide-fg" : "w-2 bg-slide-fg/30"}`}
+            className={`h-2 rounded-full transition-all duration-300 ${
+              i === top ? "w-6 bg-slide-fg" : "w-2 bg-slide-fg/30"
+            }`}
           />
         ))}
       </div>
