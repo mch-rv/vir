@@ -21,6 +21,7 @@ const slideMotion = {
 export function Wrapped() {
   const [[index, dir], setPosition] = useState<[number, number]>([0, 1]);
   const [audioModalOpen, setAudioModalOpen] = useState(true);
+
   const { playing, setOn, track } = useMusic(
     CONTENT.musicUrl,
     CONTENT.musicStartSec,
@@ -35,13 +36,8 @@ export function Wrapped() {
 
   const setMusic = useCallback(
     (on: boolean) => {
-      if (!on) {
-        userMuted.current = true;
-        hasAutoStarted.current = true;
-      } else {
-        userMuted.current = false;
-        hasAutoStarted.current = true;
-      }
+      userMuted.current = !on;
+      hasAutoStarted.current = true;
       setOn(on);
     },
     [setOn],
@@ -50,49 +46,64 @@ export function Wrapped() {
   const ensureMusicStarted = useCallback(() => {
     if (hasAutoStarted.current || userMuted.current) return;
     hasAutoStarted.current = true;
-    if (!playing) {
-      setOn(true);
-    }
-  }, [playing, setOn]);
+    setOn(true);
+  }, [setOn]);
 
   // Slides start their entrance animations in the browser, once the page is ready.
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
 
+  // Always show the reminder modal when returning to Slide 1.
+  useEffect(() => {
+    if (index === 0) {
+      setAudioModalOpen(true);
+    }
+  }, [index]);
+
   const go = useCallback(
     (step: number) => {
-      if (audioModalOpen && index === 0) return;
-      setPosition(([i]) => {
-        const nextIndex = Math.min(last, Math.max(0, i + step));
-        if (nextIndex >= 1) {
-          ensureMusicStarted();
-        }
-        return [nextIndex, step];
-      });
+      if (isBlockedByAudioModal) return;
+      setPosition(([i]) => [Math.min(last, Math.max(0, i + step)), step]);
     },
-    [audioModalOpen, ensureMusicStarted, index, last],
+    [isBlockedByAudioModal, last],
   );
 
+  const goNext = useCallback(() => {
+    if (isBlockedByAudioModal) return;
+    ensureMusicStarted();
+    go(1);
+  }, [ensureMusicStarted, go, isBlockedByAudioModal]);
+
   const replay = useCallback(() => {
+    hasAutoStarted.current = false;
+    userMuted.current = false;
     setAudioModalOpen(true);
     setPosition([0, -1]);
   }, []);
 
-  // Also ensure music starts if index ever lands on Slide 2+ directly.
+  const handleAudioModalDismiss = useCallback(
+    (enableMusic = true) => {
+      setAudioModalOpen(false);
+      setMusic(enableMusic);
+    },
+    [setMusic],
+  );
+
+  // Ensure music starts if index lands on Slide 2+ directly (and modal isn't blocking).
   useEffect(() => {
-    if (index >= 1) {
+    if (index >= 1 && !isBlockedByAudioModal) {
       ensureMusicStarted();
     }
-  }, [index, ensureMusicStarted]);
+  }, [index, isBlockedByAudioModal, ensureMusicStarted]);
 
   // First user gesture (tap, click, or key press) unlocks and starts music once,
-  // ignoring interactions with the AudioReminderModal.
+  // ignoring interactions while the audio modal is blocking Slide 1.
   useEffect(() => {
     const isInsideAudioModal = (target: EventTarget | null) =>
       target instanceof Element && Boolean(target.closest("[data-audio-modal]"));
 
     const onFirstGesture = (e: Event) => {
-      if (isInsideAudioModal(e.target)) return;
+      if (isBlockedByAudioModal || isInsideAudioModal(e.target)) return;
       ensureMusicStarted();
     };
 
@@ -104,7 +115,7 @@ export function Wrapped() {
       window.removeEventListener("pointerdown", onFirstGesture, options);
       window.removeEventListener("keydown", onFirstGesture, options);
     };
-  }, [ensureMusicStarted]);
+  }, [ensureMusicStarted, isBlockedByAudioModal]);
 
   // keyboard: ← →
   useEffect(() => {
@@ -157,12 +168,6 @@ export function Wrapped() {
   if (!slide) return null;
   const Slide = slide.Component;
 
-  const goNext = useCallback(() => {
-    if (isBlockedByAudioModal) return;
-    ensureMusicStarted();
-    go(1);
-  }, [ensureMusicStarted, go, isBlockedByAudioModal]);
-
   return (
     <MotionConfig reducedMotion="user">
       <main className="fixed inset-0 grid h-dvh place-items-center overflow-hidden bg-ink font-sans">
@@ -194,7 +199,8 @@ export function Wrapped() {
                   musicOn={playing}
                   setMusic={setMusic}
                   musicTrack={track}
-                  onAudioModalDismiss={() => setAudioModalOpen(false)}
+                  audioModalOpen={audioModalOpen}
+                  onAudioModalDismiss={(enableMusic = true) => handleAudioModalDismiss(enableMusic)}
                 />
               </motion.section>
             )}
@@ -219,7 +225,7 @@ export function Wrapped() {
             </div>
             <div className="mt-2.5 flex items-center justify-between">
               <span className="font-display text-sm font-extrabold tracking-tight">
-                {CONTENT.name}'s Wrapped <span className="text-slide-accent">♥</span>
+                {CONTENT.name}&apos;s Wrapped <span className="text-slide-accent">♥</span>
               </span>
               {/* music toggle (hidden on Slide 1) */}
               {!isIntroSlide && (
