@@ -93,7 +93,13 @@ function Eyebrow({ children }: { children: ReactNode }) {
   );
 }
 
-/* ============================ SLIDE 1 — INTRO ============================ */
+const PREPARING_CAPTIONS = [
+  "Preparing your wrapped…",
+  "Counting every late-night laugh…",
+  "Queuing up your favorite memories…",
+  "Almost ready for you…",
+] as const;
+
 export function IntroSlide({
   next,
   setMusic,
@@ -103,10 +109,12 @@ export function IntroSlide({
   onEnterFullscreen,
 }: SlideProps) {
   const [ctaReady, setCtaReady] = useState(false);
+  const [captionIndex, setCaptionIndex] = useState(0);
 
   useEffect(() => {
     if (audioModalOpen || !fontReady) {
       setCtaReady(false);
+      setCaptionIndex(0);
       return;
     }
 
@@ -116,6 +124,19 @@ export function IntroSlide({
 
     return () => window.clearTimeout(timer);
   }, [audioModalOpen, fontReady]);
+
+  useEffect(() => {
+    if (audioModalOpen || !fontReady || ctaReady) return;
+
+    const totalWait = INTRO_LOCK_MS + CTA_STAGGER_MS;
+    const stepMs = Math.max(900, Math.floor(totalWait / PREPARING_CAPTIONS.length));
+
+    const id = window.setInterval(() => {
+      setCaptionIndex((i) => Math.min(i + 1, PREPARING_CAPTIONS.length - 1));
+    }, stepMs);
+
+    return () => window.clearInterval(id);
+  }, [audioModalOpen, fontReady, ctaReady]);
 
   return (
     <div className="relative flex h-full flex-col justify-end px-6 pb-6">
@@ -159,7 +180,6 @@ export function IntroSlide({
             {CONTENT.intro.question}
           </FadeUp>
 
-          {/* PUT IT HERE */}
           <div className="mt-7 flex h-14 items-center">
             <AnimatePresence mode="wait">
               {!ctaReady ? (
@@ -171,11 +191,22 @@ export function IntroSlide({
                   transition={{ duration: 0.3, ease: "easeOut" }}
                   className="inline-flex items-center gap-2.5 text-sm font-bold tracking-wide text-slide-fg/75"
                 >
-                  <span className="relative flex size-2.5">
+                  <span className="relative flex size-2.5 shrink-0">
                     <span className="absolute inline-flex size-full animate-ping rounded-full bg-slide-pop opacity-75" />
                     <span className="relative inline-flex size-2.5 rounded-full bg-slide-pop" />
                   </span>
-                  Preparing your wrapped…
+
+                  <AnimatePresence mode="wait">
+                    <motion.span
+                      key={PREPARING_CAPTIONS[captionIndex]}
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -6 }}
+                      transition={{ duration: 0.25, ease: "easeOut" }}
+                    >
+                      {PREPARING_CAPTIONS[captionIndex]}
+                    </motion.span>
+                  </AnimatePresence>
                 </motion.div>
               ) : (
                 <motion.button
@@ -204,7 +235,6 @@ export function IntroSlide({
         onEnterFullscreen={onEnterFullscreen}
         onDismiss={() => {
           onAudioModalDismiss?.(true);
-          setMusic
         }}
       />
     </div>
@@ -783,6 +813,24 @@ type CardImage =
   | { status: "ready"; blob: Blob }
   | { status: "failed" };
 
+function traceRoundRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+) {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
+}
+
 async function renderCardTo9x16Png(
   cardEl: HTMLElement,
   titleText: string,
@@ -841,12 +889,12 @@ async function renderCardTo9x16Png(
   drawBlurFlower(ctx, 190, 1620, 185, "rgba(59, 130, 246, 0.58)", "rgba(244, 114, 182, 0.72)");
 
   const maxW = 1080 - 160;
-  const maxH = 1920 - 480;
+  const maxH = 1920 - 520;
   const scale = Math.min(maxW / captured.width, maxH / captured.height);
   const drawW = captured.width * scale;
   const drawH = captured.height * scale;
   const dx = (1080 - drawW) / 2;
-  const titleAreaHeight = Math.max(96, Math.round(scale * 56));
+  const titleAreaHeight = Math.max(108, Math.round(scale * 68));
   const dy = 110 + titleAreaHeight + (maxH - drawH) / 2;
 
   const headerEl = document.querySelector<HTMLElement>("[data-testid='wrapped-header']");
@@ -855,7 +903,7 @@ async function renderCardTo9x16Png(
     getComputedStyle(document.body).getPropertyValue("--font-display").trim() ||
     headerStyle.fontFamily;
   const baseFontPx = parseFloat(headerStyle.fontSize || "20") || 20;
-  const titlePx = Math.max(32, Math.round(baseFontPx * scale));
+  const titlePx = Math.max(44, Math.round(baseFontPx * scale * 1.25));
 
   ctx.fillStyle = "#0f1d3a";
   ctx.textAlign = "left";
@@ -863,14 +911,31 @@ async function renderCardTo9x16Png(
   ctx.font = `${headerStyle.fontWeight || "800"} ${titlePx}px ${displayFont}, system-ui, sans-serif`;
   ctx.fillText(titleText, dx, 110 + titleAreaHeight / 2);
 
+  const cardRadiusPx = Math.max(24, Math.round(24 * scale));
+
+  // Soft shadow following all four rounded corners
+  ctx.save();
+  ctx.shadowColor = "rgba(15, 29, 58, 0.35)";
+  ctx.shadowBlur = 48;
+  ctx.shadowOffsetY = 24;
+  ctx.fillStyle = "#0f1d3a";
+  traceRoundRect(ctx, dx, dy, drawW, drawH, cardRadiusPx);
+  ctx.fill();
+  ctx.restore();
+
+  // Clipped card capture so bottom corners stay rounded
+  ctx.save();
+  traceRoundRect(ctx, dx, dy, drawW, drawH, cardRadiusPx);
+  ctx.clip();
   ctx.drawImage(captured, dx, dy, drawW, drawH);
+  ctx.restore();
 
   // Centered footer on the exported 9:16 canvas only
-  const footerY = Math.min(1920 - 76, dy + drawH + 58);
-  const footerFontPx = Math.max(24, Math.round(scale * 13));
+  const footerY = Math.min(1920 - 84, dy + drawH + 68);
+  const footerFontPx = Math.max(32, Math.round(scale * 20));
 
   ctx.save();
-  ctx.fillStyle = "rgba(15, 29, 58, 0.62)";
+  ctx.fillStyle = "rgba(15, 29, 58, 0.68)";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.font = `600 ${footerFontPx}px ${displayFont}, system-ui, sans-serif`;
@@ -1035,7 +1100,7 @@ export function SummarySlide({ replay }: SlideProps) {
         <div
           ref={cardRef}
           data-testid="summary-card"
-          className="rounded-3xl bg-ink p-4 text-cream shadow-[0_24px_48px_-16px_rgba(15,29,58,0.65)] ring-1 ring-inset ring-white/10"
+          className="overflow-hidden rounded-3xl bg-ink p-4 text-cream shadow-[0_24px_48px_-16px_rgba(15,29,58,0.65)] ring-1 ring-inset ring-white/10"
         >
           {/* Header row */}
           <div className="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-widest">
