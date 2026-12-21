@@ -435,7 +435,7 @@ export function SongSlide({ musicOn, setMusic, musicTrack, next }: SlideProps) {
           }}
           className="pointer-events-none mt-4 text-center text-sm font-bold tracking-wide text-slide-fg/75"
         >
-          Tap the sleeve
+          Tap the album
         </motion.p>
       </motion.div>
     ) : (
