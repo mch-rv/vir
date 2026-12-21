@@ -9,8 +9,12 @@ import {
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { ChevronLeft, ChevronRight, Volume2, VolumeX } from "lucide-react";
 import { CONTENT } from "@/lib/wrapped-content";
+import { isMediaUrl, isVideoUrl, preloadMediaBatchAsync } from "./media-cache";
 import { SLIDES } from "./slides";
 import { useMusic } from "./use-music";
+
+export const INTRO_LOCK_MS = 10_000;
+export const CTA_STAGGER_MS = 200;
 
 const slideMotion = {
   enter: (dir: number) => ({ x: dir > 0 ? "35%" : "-35%", opacity: 0, scale: 0.96 }),
@@ -18,12 +22,93 @@ const slideMotion = {
   exit: (dir: number) => ({ x: dir > 0 ? "-35%" : "35%", opacity: 0, scale: 0.96 }),
 };
 
+function collectMediaUrls(root: unknown): { priority: string[]; rest: string[] } {
+  const priorityImages: string[] = [];
+  const priorityVideos: string[] = [];
+  const rest: string[] = [];
+  const seen = new Set<string>();
+
+  const pushUrl = (url: string, isPriority: boolean, isPosterKey: boolean) => {
+    if (!isMediaUrl(url) || seen.has(url)) return;
+    seen.add(url);
+
+    if (isPriority) {
+      if (isPosterKey || !isVideoUrl(url)) {
+        priorityImages.push(url);
+      } else {
+        priorityVideos.push(url);
+      }
+      return;
+    }
+
+    rest.push(url);
+  };
+
+  const walk = (node: unknown, isPriority: boolean, keyName = "", depth = 0) => {
+    if (!node || depth > 8) return;
+
+    if (typeof node === "string") {
+      pushUrl(node, isPriority, keyName === "poster");
+      return;
+    }
+
+    if (Array.isArray(node)) {
+      for (const item of node) walk(item, isPriority, keyName, depth + 1);
+      return;
+    }
+
+    if (typeof node === "object") {
+      const record = node as Record<string, unknown>;
+      for (const [key, value] of Object.entries(record)) {
+        const nextPriority = isPriority || key === "slide5";
+        walk(value, nextPriority, key, depth + 1);
+      }
+    }
+  };
+
+  walk(root, false);
+  return {
+    priority: [...priorityImages, ...priorityVideos],
+    rest,
+  };
+}
+
+function waitForDisplayFont(timeoutMs = 1500): Promise<void> {
+  if (typeof document === "undefined" || !("fonts" in document)) {
+    return Promise.resolve();
+  }
+
+  const root = document.documentElement;
+  const probe = document.createElement("span");
+  probe.textContent = "Ag";
+  probe.className = "font-display";
+  probe.style.cssText =
+    "position:fixed;left:-9999px;top:-9999px;font-size:48px;font-weight:800;visibility:hidden;";
+  root.appendChild(probe);
+
+  const family = getComputedStyle(probe).fontFamily;
+  probe.remove();
+
+  const loadPromise = Promise.allSettled([
+    document.fonts.ready,
+    family ? document.fonts.load(`800 48px ${family}`) : Promise.resolve(),
+  ]).then(() => undefined);
+
+  const timeoutPromise = new Promise<void>((resolve) => {
+    window.setTimeout(resolve, timeoutMs);
+  });
+
+  return Promise.race([loadPromise, timeoutPromise]);
+}
+
 export function Wrapped() {
   const [[index, dir], setPosition] = useState<[number, number]>([0, 1]);
   const [audioModalOpen, setAudioModalOpen] = useState(true);
   const [introInputLocked, setIntroInputLocked] = useState(false);
+  const [fontReady, setFontReady] = useState(false);
 
   const stageRef = useRef<HTMLDivElement>(null);
+  const preloadedMediaRef = useRef(false);
 
   const { playing, setOn, track } = useMusic(
     CONTENT.musicUrl,
@@ -34,7 +119,6 @@ export function Wrapped() {
   const isBlockedByAudioModal = audioModalOpen && isIntroSlide;
   const isNavBlocked = isBlockedByAudioModal || (isIntroSlide && introInputLocked);
 
-  // Track one-time auto-start and explicit user mutes so gestures don't fight manual toggles.
   const hasAutoStarted = useRef(false);
   const userMuted = useRef(false);
 
@@ -53,45 +137,25 @@ export function Wrapped() {
     setOn(true);
   }, [setOn]);
 
-  const enterFullscreen = useCallback(() => {
-    if (typeof document === "undefined") return;
-
-    const doc = document as Document & {
-      webkitFullscreenElement?: Element | null;
-    };
-    if (document.fullscreenElement || doc.webkitFullscreenElement) return;
-
-    const el = (document.documentElement ?? stageRef.current) as
-      | (HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void })
-      | null;
-    if (!el) return;
-
-    try {
-      const req = el.requestFullscreen ?? el.webkitRequestFullscreen;
-      if (!req) return;
-      const result = req.call(el);
-      if (result && typeof (result as Promise<void>).catch === "function") {
-        void (result as Promise<void>).catch(() => {
-          // Ignore if blocked by browser policy, sandboxed iframe, or user setting
-        });
-      }
-    } catch {
-      // Ignore synchronous fullscreen errors
-    }
-  }, []);
-
-  // Slides start their entrance animations in the browser, once the page is ready.
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
 
-  // Always show the reminder modal when returning to Slide 1.
+  useEffect(() => {
+    let cancelled = false;
+    void waitForDisplayFont().then(() => {
+      if (!cancelled) setFontReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   useEffect(() => {
     if (index === 0) {
       setAudioModalOpen(true);
     }
   }, [index]);
 
-  // Block navigation for 5s on Slide 1 after dismissing the audio modal.
   useEffect(() => {
     if (!isIntroSlide || audioModalOpen) {
       setIntroInputLocked(false);
@@ -101,10 +165,37 @@ export function Wrapped() {
     setIntroInputLocked(true);
     const timer = window.setTimeout(() => {
       setIntroInputLocked(false);
-    }, 10000);
+    }, INTRO_LOCK_MS);
 
     return () => window.clearTimeout(timer);
   }, [isIntroSlide, audioModalOpen]);
+
+  // Start async once-per-URL preloading immediately on mount (Slide 5 first).
+  useEffect(() => {
+    if (preloadedMediaRef.current) return;
+    preloadedMediaRef.current = true;
+
+    const { priority, rest } = collectMediaUrls(CONTENT);
+    let cancelled = false;
+
+    void (async () => {
+      await preloadMediaBatchAsync(priority, {
+        priority: "high",
+        videoPreload: "auto",
+        concurrency: 4,
+      });
+      if (cancelled) return;
+      await preloadMediaBatchAsync(rest, {
+        priority: "low",
+        videoPreload: "metadata",
+        concurrency: 3,
+      });
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const go = useCallback(
     (step: number) => {
@@ -136,15 +227,12 @@ export function Wrapped() {
     [setMusic],
   );
 
-  // Ensure music starts if index lands on Slide 2+ directly (and modal isn't blocking).
   useEffect(() => {
     if (index >= 1 && !isBlockedByAudioModal) {
       ensureMusicStarted();
     }
   }, [index, isBlockedByAudioModal, ensureMusicStarted]);
 
-  // First user gesture (tap, click, or key press) unlocks and starts music once,
-  // ignoring interactions while the audio modal or intro lock is active.
   useEffect(() => {
     const isInsideAudioModal = (target: EventTarget | null) =>
       target instanceof Element && Boolean(target.closest("[data-audio-modal]"));
@@ -164,7 +252,6 @@ export function Wrapped() {
     };
   }, [ensureMusicStarted, isNavBlocked]);
 
-  // keyboard: ← →
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (isNavBlocked) return;
@@ -175,7 +262,6 @@ export function Wrapped() {
     return () => window.removeEventListener("keydown", onKey);
   }, [go, isNavBlocked]);
 
-  // swipe + tap left/right
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const swiped = useRef(false);
   const onPointerDown = (e: PointerEvent) => {
@@ -243,7 +329,6 @@ export function Wrapped() {
             )}
           </AnimatePresence>
 
-          {/* slide */}
           <AnimatePresence mode="wait" custom={dir}>
             {ready && (
               <motion.section
@@ -260,19 +345,18 @@ export function Wrapped() {
                 <Slide
                   next={() => go(1)}
                   replay={replay}
-                  onEnterFullscreen={enterFullscreen}
                   musicOn={playing}
                   setMusic={setMusic}
                   musicTrack={track}
                   audioModalOpen={audioModalOpen}
+                  fontReady={fontReady}
                   onAudioModalDismiss={(enableMusic = true) => handleAudioModalDismiss(enableMusic)}
                 />
               </motion.section>
             )}
           </AnimatePresence>
 
-          {/* stories-style progress bars */}
-          <header className="pointer-events-none absolute inset-x-0 top-0 z-20 px-3 pt-3">
+          <header className="pointer-events-none absolute inset-x-0 top-0 z-20 px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
             <div className="flex gap-1">
               {SLIDES.map((s, i) => (
                 <div key={s.id} className="h-1 flex-1 overflow-hidden rounded-full bg-slide-fg/30">
@@ -292,7 +376,6 @@ export function Wrapped() {
               <span className="font-display text-sm font-extrabold tracking-tight">
                 {CONTENT.name}&apos;s Wrapped <span className="text-slide-accent">♥</span>
               </span>
-              {/* music toggle (hidden on Slide 1) */}
               {!isIntroSlide && (
                 <button
                   type="button"
@@ -307,7 +390,6 @@ export function Wrapped() {
             </div>
           </header>
 
-          {/* previous / next */}
           <nav className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex items-center justify-between px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             <motion.button
               type="button"

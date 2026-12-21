@@ -6,6 +6,7 @@ import { canShareFile, deliverFile, shareFile } from "@/lib/download";
 import { DualMinutesCounter } from "./DualMinutesCounter";
 import { AudioReminderModal } from "./audio-prompt-modal";
 import type { MusicTrack } from "./use-music";
+import { CTA_STAGGER_MS, INTRO_LOCK_MS } from "./Wrapped";
 
 /* All text, dates, the song and the photos come from src/lib/wrapped-content.ts */
 
@@ -18,6 +19,7 @@ export type SlideProps = {
   musicTrack?: MusicTrack;
   audioModalOpen?: boolean;
   onAudioModalDismiss?: (enableMusic?: boolean) => void;
+  fontReady?: boolean;
 };
 
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -89,31 +91,30 @@ function Eyebrow({ children }: { children: ReactNode }) {
 }
 
 /* ============================ SLIDE 1 — INTRO ============================ */
-function IntroSlide({
+export function IntroSlide({
   next,
   setMusic,
-  onEnterFullscreen,
   audioModalOpen = true,
+  fontReady = true,
   onAudioModalDismiss,
 }: SlideProps) {
   const [ctaReady, setCtaReady] = useState(false);
 
   useEffect(() => {
-    if (audioModalOpen) {
+    if (audioModalOpen || !fontReady) {
       setCtaReady(false);
       return;
     }
 
     const timer = window.setTimeout(() => {
       setCtaReady(true);
-    }, 10200); // 200ms after Wrapped's 5000ms input lock clears
+    }, INTRO_LOCK_MS + CTA_STAGGER_MS);
 
     return () => window.clearTimeout(timer);
-  }, [audioModalOpen]);
+  }, [audioModalOpen, fontReady]);
 
   return (
     <div className="relative flex h-full flex-col justify-end px-6 pb-6">
-      {/* Background shapes keep animating softly behind the modal */}
       <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
         <motion.div
           className="absolute -right-24 -top-16 size-64 rounded-full bg-slide-accent"
@@ -142,20 +143,18 @@ function IntroSlide({
         />
       </div>
 
-      {/* Wait until the modal is dismissed before mounting the text & CTA animations */}
-      {!audioModalOpen && (
+      {!audioModalOpen && fontReady && (
         <div className="relative">
           <h1 className="font-display text-[clamp(2.1rem,10.5vw,3.1rem)] font-extrabold leading-[0.98] tracking-tight">
             <Kinetic text={`Your ${CONTENT.year} Wrapped:`} />
             <br />
-            <Kinetic text={`${CONTENT.name} Edition`} delay={2} className="text-slide-accent" />
+            <Kinetic text={`${CONTENT.name} Edition`} delay={0.3} className="text-slide-accent" />
           </h1>
 
-          <FadeUp delay={5} className="mt-5 max-w-xs text-lg font-semibold leading-snug">
+          <FadeUp delay={0.9} className="mt-5 max-w-xs text-lg font-semibold leading-snug">
             {CONTENT.intro.question}
           </FadeUp>
 
-          {/* Always rendered so its height (mt-7 + h-14) stays reserved — no layout jump */}
           <motion.div
             initial={false}
             animate={{
@@ -186,7 +185,6 @@ function IntroSlide({
 
       <AudioReminderModal
         open={audioModalOpen}
-        {...(onEnterFullscreen ? { onEnterFullscreen } : {})}
         onDismiss={() => {
           onAudioModalDismiss?.(true);
         }}
