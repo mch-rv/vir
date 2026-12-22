@@ -287,11 +287,11 @@
 }
 
 .theme-aura {
-  --slide-bg: #0f1d3a;         /* Deep navy canvas */
+  --slide-bg: #0f1d3a;
   --slide-fg: #fdf2f8;
-  --slide-accent: #93c5fd;     /* Soft blue accent */
+  --slide-accent: #93c5fd;
   --slide-on-accent: #0f1d3a;
-  --slide-pop: #f9a8d4;        /* Soft pink progress bars */
+  --slide-pop: #f9a8d4;
   background:
     radial-gradient(circle at 50% 25%, rgba(249, 168, 212, 0.32), transparent 52%),
     radial-gradient(circle at 20% 80%, rgba(147, 197, 253, 0.3), transparent 50%),

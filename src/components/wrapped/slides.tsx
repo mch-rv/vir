@@ -130,21 +130,36 @@ export function IntroSlide({
   }, [audioModalOpen, fontReady]);
 
   useEffect(() => {
-    if (audioModalOpen || !fontReady || ctaReady) return;
+    if (audioModalOpen || !fontReady || ctaReady) {
+      return;
+    } 
 
     const totalWait = INTRO_LOCK_MS + CTA_STAGGER_MS;
     const stepMs = Math.max(900, Math.floor(totalWait / PREPARING_CAPTIONS.length));
 
     const id = window.setInterval(() => {
-      setCaptionIndex((i) => Math.min(i + 1, PREPARING_CAPTIONS.length - 1));
+      setCaptionIndex((i) => {
+        if (i >= PREPARING_CAPTIONS.length - 1) {
+          window.clearInterval(id);
+          return i;
+        }
+        return i + 1;
+      });
     }, stepMs);
 
     return () => window.clearInterval(id);
   }, [audioModalOpen, fontReady, ctaReady]);
 
+  const activeCaption =
+    PREPARING_CAPTIONS[Math.min(captionIndex, Math.max(0, PREPARING_CAPTIONS.length - 1))] ??
+    "Preparing your wrapped...";
+
   return (
     <div className="relative flex h-full flex-col justify-end px-6 pb-6">
-      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -bottom-16 -top-[4.75rem] inset-x-0 overflow-hidden"
+      >
         <motion.div
           className="absolute -right-24 -top-16 size-64 rounded-full bg-slide-accent"
           animate={{ scale: [1, 1.12, 1], x: [0, -16, 0] }}
@@ -173,8 +188,8 @@ export function IntroSlide({
       </div>
 
       {!audioModalOpen && fontReady && (
-        <div className="relative">
-          <h1 className="font-display text-[clamp(2.1rem,10.5vw,3.1rem)] font-extrabold leading-[0.98] tracking-tight">
+        <div className="relative min-w-0">
+          <h1 className="max-w-full overflow-x-clip font-display text-[clamp(1.85rem,8.6vw,2.65rem)] font-extrabold leading-[1.02] tracking-tight">
             <Kinetic text={`Your ${CONTENT.year} Wrapped:`} />
             <br />
             <Kinetic text={`${CONTENT.name} Edition`} delay={0.3} className="text-slide-accent" />
@@ -202,13 +217,13 @@ export function IntroSlide({
 
                   <AnimatePresence mode="wait">
                     <motion.span
-                      key={PREPARING_CAPTIONS[captionIndex]}
+                      key={activeCaption}
                       initial={{ opacity: 0, y: 6 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -6 }}
                       transition={{ duration: 0.25, ease: "easeOut" }}
                     >
-                      {PREPARING_CAPTIONS[captionIndex]}
+                      {activeCaption}
                     </motion.span>
                   </AnimatePresence>
                 </motion.div>
@@ -755,24 +770,48 @@ function MemoriesSlide() {
 }
 
 /* ============================ SLIDE 6 — AURA ============================= */
+const AURA_HIGHLIGHT_REGEX = /(?<!\w)chaotic good(?!\w)/i;
+
 function renderAuraValue(value: string) {
-  const match = /(chaotic good)/i.exec(value);
+  const match = AURA_HIGHLIGHT_REGEX.exec(value);
   if (!match || match.index === undefined) {
     return <Kinetic text={value} delay={0.3} className="text-slide-accent" />;
   }
 
-  const before = value.slice(0, match.index);
+  const rawBefore = value.slice(0, match.index);
   const hit = match[0];
-  const after = value.slice(match.index + hit.length);
+  const rawAfter = value.slice(match.index + hit.length);
 
+  // Split out a leading "&" from the first part and trailing punctuation (like ".") from the end
+  const ampMatch = /(?:^|\s)(&)(\s*)$/.exec(rawBefore);
+  const leadText = ampMatch
+    ? rawBefore.slice(0, ampMatch.index).trimEnd()
+    : rawBefore.trimEnd();
+  const hasAmp = Boolean(ampMatch);
+
+const trailingPunctMatch = /(\.+)$/.exec(rawAfter);
+  const trailingPunct: string = trailingPunctMatch?.[1] ?? "";
+  const afterText = trailingPunct
+    ? rawAfter.slice(0, -trailingPunct.length)
+    : rawAfter;
   return (
     <>
-      {before && (
-        <Kinetic text={before} delay={0.3} className="text-slide-accent" />
+      {leadText && (
+        <Kinetic text={leadText} delay={0.3} className="text-slide-accent" />
       )}
-      <Kinetic text={hit} delay={0.35} className="!text-pink-300" />
-      {after && (
-        <Kinetic text={after} delay={0.4} className="text-slide-accent" />
+      {hasAmp && (
+        <>
+          {leadText && " "}
+          <Kinetic text="&" delay={0.32} className="text-slide-fg" />
+          {" "}
+        </>
+      )}
+      <Kinetic text={hit} delay={0.35} className="text-pink-300" />
+      {afterText && (
+        <Kinetic text={afterText} delay={0.4} className="text-slide-accent" />
+      )}
+      {trailingPunct && (
+        <Kinetic text={trailingPunct} delay={0.42} className="text-slide-fg" />
       )}
     </>
   );
@@ -797,8 +836,8 @@ function AuraSlide() {
         className="relative mx-auto mb-2.5 size-[min(24vw,5.5rem,10dvh)] shrink-0"
       >
         <motion.div
-          className="aura-orb transform-gpu absolute -inset-5 rounded-full opacity-75 blur-3xl will-change-transform"
-          animate={{ rotate: 360, scale: [1, 1.12, 1] }}
+          className="aura-orb transform-gpu absolute -inset-8 rounded-full opacity-55 blur-2xl will-change-transform [mask-image:radial-gradient(circle,black_35%,transparent_72%)]"
+          animate={{ rotate: 360, scale: [1, 1.08, 1] }}
           transition={{
             rotate: { duration: 16, repeat: Infinity, ease: "linear" },
             scale: { duration: 5, repeat: Infinity, ease: "easeInOut" },
@@ -1127,24 +1166,30 @@ export function SummarySlide({ replay }: SlideProps) {
   }, [runCapture]);
 
   return (
-    <div className={`${SLIDE_FRAME} isolate justify-center gap-2.5 overflow-x-hidden`}>
-      <motion.div
+    <div className="relative isolate flex h-full flex-col justify-center gap-2.5 overflow-visible px-5">
+      {/* Full-bleed decorative layer (bleeds behind header & footer) */}
+      <div
         aria-hidden
-        className="pointer-events-none absolute -right-14 -top-12 z-[1] size-48"
-        animate={{ rotate: [12, 26, 12], x: [0, -10, 0], y: [0, 10, 0] }}
-        transition={{ duration: 11, repeat: Infinity, ease: "easeInOut" }}
+        className="pointer-events-none absolute -bottom-16 -top-[4.75rem] inset-x-0 z-0 overflow-hidden"
       >
-        <BlurFlower petalColor="#ec4899" centerColor="#60a5fa" className="size-full opacity-55" />
-      </motion.div>
+        {/* Top-right flower */}
+        <motion.div
+          className="absolute -right-14 -top-12 size-48"
+          animate={{ rotate: [12, 26, 12], x: [0, -10, 0], y: [0, 10, 0] }}
+          transition={{ duration: 11, repeat: Infinity, ease: "easeInOut" }}
+        >
+          <BlurFlower petalColor="#ec4899" centerColor="#60a5fa" className="size-full opacity-55" />
+        </motion.div>
 
-      <motion.div
-        aria-hidden
-        className="pointer-events-none absolute -bottom-8 -left-10 z-[1] size-44"
-        animate={{ rotate: [-12, -26, -12], x: [0, 10, 0], y: [0, -8, 0] }}
-        transition={{ duration: 13, repeat: Infinity, ease: "easeInOut" }}
-      >
-        <BlurFlower petalColor="#3b82f6" centerColor="#f472b6" className="size-full opacity-60" />
-      </motion.div>
+        {/* Bottom-left flower */}
+        <motion.div
+          className="absolute -bottom-8 -left-10 size-44"
+          animate={{ rotate: [-12, -26, -12], x: [0, 10, 0], y: [0, -8, 0] }}
+          transition={{ duration: 13, repeat: Infinity, ease: "easeInOut" }}
+        >
+          <BlurFlower petalColor="#3b82f6" centerColor="#f472b6" className="size-full opacity-60" />
+        </motion.div>
+      </div>
 
       <motion.div
         className="relative z-10 mx-auto w-full max-w-[304px] shrink-0"
