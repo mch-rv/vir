@@ -770,62 +770,222 @@ function MemoriesSlide() {
 }
 
 /* ============================ SLIDE 6 — AURA ============================= */
-const AURA_HIGHLIGHT_REGEX = /(?<!\w)chaotic good(?!\w)/i;
+const BLUR_WORDS_REGEX =
+  /\b(?:soulmate(?:\s+blur(?:r)?y)?|blur(?:r)?y|chaotic\s+good)\b/gi;
+const CHAOTIC_GOOD_SPLIT_REGEX = /(?<!\w)chaotic\s+good(?!\w)/i;
+const TRAILING_PUNCT_REGEX = /([.!?;:…]+)$/;
 
-function renderAuraValue(value: string) {
-  const match = AURA_HIGHLIGHT_REGEX.exec(value);
+const TRAIT_COLOR_OVERRIDES: Record<string, { text: string; bar: string }> = {
+  "chaotic good": {
+    text: "text-pink-300",
+    bar: "bg-pink-300",
+  },
+};
+
+function getBlurTiming(allBarsDoneAt: number) {
+  const clearDuration = 0.75;
+  const totalDuration = allBarsDoneAt + clearDuration;
+  const holdFraction = Math.min(
+    0.99,
+    Math.max(0, allBarsDoneAt / totalDuration),
+  );
+  return { totalDuration, holdFraction };
+}
+
+function BlurredGlyph({
+  children,
+  allBarsDoneAt,
+  className = "",
+}: {
+  children: React.ReactNode;
+  allBarsDoneAt: number;
+  className?: string;
+}) {
+  const { totalDuration, holdFraction } = getBlurTiming(allBarsDoneAt);
+
+  return (
+    <motion.span
+      className={`inline-block will-change-[filter,opacity] ${className}`}
+      initial={{ opacity: 0.75, filter: "blur(6px)" }}
+      animate={{
+        opacity: [0.75, 0.75, 1],
+        filter: ["blur(6px)", "blur(6px)", "blur(0px)"],
+      }}
+      transition={{
+        duration: totalDuration,
+        times: [0, holdFraction, 1],
+        ease: EASE,
+      }}
+    >
+      {children}
+    </motion.span>
+  );
+}
+
+function renderBlurredText(
+  text: string,
+  delay: number,
+  className: string,
+  allBarsDoneAt: number,
+  trailingPunct = "",
+  punctClassName = className,
+  blurPunct = false,
+) {
+  const parts: React.ReactNode[] = [];
+  let lastIndex = 0;
+
+  for (const match of text.matchAll(BLUR_WORDS_REGEX)) {
+    const start = match.index ?? 0;
+    const hit = match[0];
+
+    if (start > lastIndex) {
+      parts.push(
+        <Kinetic
+          key={`plain-${lastIndex}`}
+          text={text.slice(lastIndex, start)}
+          delay={delay}
+          className={className}
+        />,
+      );
+    }
+
+    parts.push(
+      <BlurredGlyph
+        key={`blur-${start}`}
+        allBarsDoneAt={allBarsDoneAt}
+        className={className}
+      >
+        {hit}
+      </BlurredGlyph>,
+    );
+
+    lastIndex = start + hit.length;
+  }
+
+  if (lastIndex < text.length) {
+    parts.push(
+      <span key={`tail-${lastIndex}`} className="whitespace-nowrap">
+        <Kinetic
+          text={text.slice(lastIndex)}
+          delay={delay + (parts.length > 0 ? 0.12 : 0)}
+          className={className}
+        />
+      </span>,
+    );
+  }
+
+  if (trailingPunct) {
+    const punctNode = (
+      <Kinetic
+        text={trailingPunct}
+        delay={delay + (parts.length > 0 ? 0.12 : 0)}
+        className={punctClassName}
+      />
+    );
+
+    parts.push(
+      <span key="punct" className="whitespace-nowrap">
+        {blurPunct ? (
+          <BlurredGlyph
+            allBarsDoneAt={allBarsDoneAt}
+            className={punctClassName}
+          >
+            {punctNode}
+          </BlurredGlyph>
+        ) : (
+          punctNode
+        )}
+      </span>,
+    );
+  }
+
+  return <>{parts}</>;
+}
+
+function renderAuraValue(value: string, allBarsDoneAt: number) {
+  const match = CHAOTIC_GOOD_SPLIT_REGEX.exec(value);
   if (!match || match.index === undefined) {
-    return <Kinetic text={value} delay={0.3} className="text-slide-accent" />;
+    return renderBlurredText(value, 0.3, "text-slide-accent", allBarsDoneAt);
   }
 
   const rawBefore = value.slice(0, match.index);
   const hit = match[0];
   const rawAfter = value.slice(match.index + hit.length);
 
-  // Split out a leading "&" from the first part and trailing punctuation (like ".") from the end
   const ampMatch = /(?:^|\s)(&)(\s*)$/.exec(rawBefore);
   const leadText = ampMatch
     ? rawBefore.slice(0, ampMatch.index).trimEnd()
     : rawBefore.trimEnd();
   const hasAmp = Boolean(ampMatch);
 
-const trailingPunctMatch = /(\.+)$/.exec(rawAfter);
-  const trailingPunct: string = trailingPunctMatch?.[1] ?? "";
+  const trailingMatch = TRAILING_PUNCT_REGEX.exec(rawAfter);
+  const trailingPunct = trailingMatch?.[1] ?? "";
   const afterText = trailingPunct
     ? rawAfter.slice(0, -trailingPunct.length)
     : rawAfter;
+
+  const hasAfterText = afterText.trim().length > 0;
+
   return (
     <>
-      {leadText && (
-        <Kinetic text={leadText} delay={0.3} className="text-slide-accent" />
-      )}
+      {leadText &&
+        renderBlurredText(leadText, 0.3, "text-slide-accent", allBarsDoneAt)}
       {hasAmp && (
         <>
           {leadText && " "}
-          <Kinetic text="&" delay={0.32} className="text-slide-fg" />
-          {" "}
+          <span className="whitespace-nowrap !text-slide-fg">
+            <BlurredGlyph
+              allBarsDoneAt={allBarsDoneAt}
+              className="!text-slide-fg"
+            >
+              <Kinetic text="&" delay={0.32} className="!text-slide-fg" />
+            </BlurredGlyph>
+          </span>{" "}
         </>
       )}
-      <Kinetic text={hit} delay={0.35} className="text-pink-300" />
-      {afterText && (
-        <Kinetic text={afterText} delay={0.4} className="text-slide-accent" />
-      )}
-      {trailingPunct && (
-        <Kinetic text={trailingPunct} delay={0.42} className="text-slide-fg" />
-      )}
+      <span className="relative inline-flex items-center justify-center whitespace-nowrap !text-pink-300">
+        <motion.span
+          aria-hidden
+          className="pointer-events-none absolute -inset-x-3 -inset-y-1.5 -z-10 rounded-full bg-pink-400/45 blur-xl"
+          initial={{ opacity: 0, scale: 0.85 }}
+          animate={{ opacity: [0.35, 0.85, 0.45], scale: [0.92, 1.12, 1] }}
+          transition={{
+            delay: allBarsDoneAt,
+            duration: 2.3,
+            repeat: Infinity,
+            repeatType: "mirror",
+            ease: "easeInOut",
+          }}
+        />
+        {renderBlurredText(hit, 0.35, "!text-pink-300", allBarsDoneAt)}
+      </span>
+      {hasAfterText
+        ? renderBlurredText(
+            afterText,
+            0.4,
+            "text-slide-accent",
+            allBarsDoneAt,
+            trailingPunct,
+            "!text-slide-fg",
+            true,
+          )
+        : trailingPunct && (
+            <span className="whitespace-nowrap !text-slide-fg">
+              <BlurredGlyph
+                allBarsDoneAt={allBarsDoneAt}
+                className="!text-slide-fg"
+              >
+                <Kinetic
+                  text={trailingPunct}
+                  delay={0.42}
+                  className="!text-slide-fg"
+                />
+              </BlurredGlyph>
+            </span>
+          )}
     </>
   );
 }
-
-const TRAIT_COLOR_OVERRIDES: Record<
-  string,
-  { text: string; bar: string }
-> = {
-  "chaotic good": {
-    text: "!text-pink-300",
-    bar: "!bg-pink-300",
-  },
-};
 
 function AuraSlide() {
   const { aura } = CONTENT;
@@ -833,7 +993,22 @@ function AuraSlide() {
   const baseDelay = 0.35;
   const barDuration = 0.55;
   // Target ~7s total from slide entry to the final bar completing
-  const itemStep = Math.max(0.45, (7.0 - baseDelay - barDuration - 0.16) / count);
+  const itemStep = Math.max(
+    0.45,
+    (7.0 - baseDelay - barDuration - 0.16) / count,
+  );
+
+  // Rank indices from lowest percent to highest (ties broken by original index)
+  const revealRankByIndex = new Map<number, number>();
+  aura.traits
+    .map((trait, index) => ({ trait, index }))
+    .sort((a, b) => a.trait.percent - b.trait.percent || a.index - b.index)
+    .forEach((entry, rank) => {
+      revealRankByIndex.set(entry.index, rank);
+    });
+
+  const lastBarDelay = baseDelay + Math.max(0, count - 1) * itemStep + 0.16;
+  const allBarsDoneAt = lastBarDelay + barDuration;
 
   return (
     <div className={`${SLIDE_FRAME} justify-center`}>
@@ -857,10 +1032,10 @@ function AuraSlide() {
       </div>
 
       <Eyebrow>{aura.label}</Eyebrow>
-      <h2 className="mt-0.5 font-display text-[clamp(1.2rem,5.2vw,1.75rem)] font-extrabold leading-[1.04] tracking-tight">
-        <Kinetic text={aura.lead} />
+      <h2 className="mt-0.5 overflow-visible font-display text-[clamp(1.2rem,5.2vw,1.75rem)] font-extrabold leading-[1.04] tracking-tight">
+        {renderBlurredText(aura.lead, 0.15, "", allBarsDoneAt)}
         <br />
-        {renderAuraValue(aura.value)}
+        {renderAuraValue(aura.value, allBarsDoneAt)}
       </h2>
 
       <ul className="mt-2.5 space-y-1.5">
@@ -873,7 +1048,8 @@ function AuraSlide() {
           const valueColorClass = override?.text ?? "text-slide-pop";
           const barColorClass = override?.bar ?? "bg-slide-pop";
 
-          const rowDelay = baseDelay + i * itemStep;
+          const revealRank = revealRankByIndex.get(i) ?? i;
+          const rowDelay = baseDelay + revealRank * itemStep;
           const barDelay = rowDelay + 0.16;
 
           return (
@@ -882,7 +1058,7 @@ function AuraSlide() {
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{
-                delay: rowDelay,
+                delay: barDelay,
                 duration: 0.25,
                 ease: EASE,
               }}
@@ -897,19 +1073,12 @@ function AuraSlide() {
                   {t.percent}%
                 </span>
               </div>
-              <motion.div
+              <div
                 role="progressbar"
                 aria-label={t.label}
                 aria-valuenow={clampedPercent}
                 aria-valuemin={0}
                 aria-valuemax={100}
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{
-                  delay: barDelay,
-                  duration: 0.18,
-                  ease: EASE,
-                }}
                 className="mt-1 h-1.5 overflow-hidden rounded-full bg-slide-fg/15"
               >
                 <motion.div
@@ -922,7 +1091,7 @@ function AuraSlide() {
                     ease: EASE,
                   }}
                 />
-              </motion.div>
+              </div>
             </motion.li>
           );
         })}
