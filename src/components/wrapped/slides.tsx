@@ -829,6 +829,12 @@ const TRAIT_COLOR_OVERRIDES: Record<
 
 function AuraSlide() {
   const { aura } = CONTENT;
+  const count = Math.max(1, aura.traits.length);
+  const baseDelay = 0.35;
+  const barDuration = 0.55;
+  // Target ~7s total from slide entry to the final bar completing
+  const itemStep = Math.max(0.45, (7.0 - baseDelay - barDuration - 0.16) / count);
+
   return (
     <div className={`${SLIDE_FRAME} justify-center`}>
       <div
@@ -867,8 +873,20 @@ function AuraSlide() {
           const valueColorClass = override?.text ?? "text-slide-pop";
           const barColorClass = override?.bar ?? "bg-slide-pop";
 
+          const rowDelay = baseDelay + i * itemStep;
+          const barDelay = rowDelay + 0.16;
+
           return (
-            <li key={t.label}>
+            <motion.li
+              key={`${t.label}-${i}`}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{
+                delay: rowDelay,
+                duration: 0.25,
+                ease: EASE,
+              }}
+            >
               <div className="flex items-baseline justify-between gap-3 font-display font-extrabold">
                 <span className="text-xs leading-none sm:text-sm">
                   {t.label}
@@ -879,12 +897,19 @@ function AuraSlide() {
                   {t.percent}%
                 </span>
               </div>
-              <div
+              <motion.div
                 role="progressbar"
                 aria-label={t.label}
                 aria-valuenow={clampedPercent}
                 aria-valuemin={0}
                 aria-valuemax={100}
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{
+                  delay: barDelay,
+                  duration: 0.18,
+                  ease: EASE,
+                }}
                 className="mt-1 h-1.5 overflow-hidden rounded-full bg-slide-fg/15"
               >
                 <motion.div
@@ -892,13 +917,13 @@ function AuraSlide() {
                   initial={{ width: 0 }}
                   animate={{ width: `${barWidth}%` }}
                   transition={{
-                    delay: 0.75 + i * 0.14,
-                    duration: 0.9,
+                    delay: barDelay,
+                    duration: barDuration,
                     ease: EASE,
                   }}
                 />
-              </div>
-            </li>
+              </motion.div>
+            </motion.li>
           );
         })}
       </ul>
