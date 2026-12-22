@@ -161,12 +161,6 @@ export function Wrapped() {
   }, []);
 
   useEffect(() => {
-    if (index === 0) {
-      setAudioModalOpen(true);
-    }
-  }, [index]);
-
-  useEffect(() => {
     if (!isIntroSlide || audioModalOpen) {
       setIntroInputLocked(false);
       return;
@@ -265,15 +259,16 @@ export function Wrapped() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (isNavBlocked) return;
-      if (e.key === "ArrowRight") go(1);
+      if (e.key === "ArrowRight") goNext();
       if (e.key === "ArrowLeft") go(-1);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [go, isNavBlocked]);
+  }, [go, goNext, isNavBlocked]);
 
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const swiped = useRef(false);
+
   const onPointerDown = (e: PointerEvent) => {
     const insideModal =
       e.target instanceof Element && Boolean(e.target.closest("[data-audio-modal]"));
@@ -283,6 +278,7 @@ export function Wrapped() {
     touchStart.current = { x: e.clientX, y: e.clientY };
     swiped.current = false;
   };
+
   const onPointerUp = (e: PointerEvent) => {
     const start = touchStart.current;
     touchStart.current = null;
@@ -292,9 +288,19 @@ export function Wrapped() {
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
       swiped.current = true;
       const step = dx < 0 ? 1 : -1;
-      go(step);
+      if (step > 0) {
+        goNext();
+      } else {
+        go(-1);
+      }
     }
   };
+
+  const onPointerCancel = () => {
+    touchStart.current = null;
+    swiped.current = false;
+  };
+
   const onClick = (e: MouseEvent<HTMLDivElement>) => {
     if (swiped.current) {
       swiped.current = false;
@@ -304,7 +310,11 @@ export function Wrapped() {
     if ((e.target as HTMLElement).closest("button, a, [data-audio-modal]")) return;
     const box = e.currentTarget.getBoundingClientRect();
     const step = e.clientX - box.left < box.width * 0.35 ? -1 : 1;
-    go(step);
+    if (step > 0) {
+      goNext();
+    } else {
+      go(-1);
+    }
   };
 
   const slide = SLIDES[index] ?? SLIDES[0];
@@ -320,6 +330,7 @@ export function Wrapped() {
           data-slide={slide.id}
           onPointerDown={onPointerDown}
           onPointerUp={onPointerUp}
+          onPointerCancel={onPointerCancel}
           onClick={onClick}
           className={`${slide.theme} relative h-full w-full touch-pan-y select-none overflow-hidden bg-slide-bg text-slide-fg transition-colors duration-500 sm:h-[min(100dvh-2rem,56rem)] sm:max-w-[26rem] sm:rounded-[2.25rem]`}
         >
@@ -353,7 +364,7 @@ export function Wrapped() {
                 aria-label={`Slide ${index + 1} of ${SLIDES.length}`}
               >
                 <Slide
-                  next={() => go(1)}
+                  next={goNext}
                   replay={replay}
                   musicOn={playing}
                   setMusic={setMusic}
@@ -402,39 +413,49 @@ export function Wrapped() {
           </header>
 
           <nav className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex items-center justify-between px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-            <motion.button
-              type="button"
-              onClick={() => go(-1)}
-              disabled={index === 0 || isNavBlocked}
-              aria-label="Previous slide"
-              initial={false}
-              animate={{
-                opacity: index === 0 || isNavBlocked ? 0 : 1,
-                scale: index === 0 || isNavBlocked ? 0.85 : 1,
-              }}
-              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-              className="pointer-events-auto grid size-10 place-items-center rounded-full bg-slide-fg/15 hover:scale-110 active:scale-95 disabled:pointer-events-none"
-            >
-              <ChevronLeft className="size-5" />
-            </motion.button>
+            {!isIntroSlide ? (
+              <motion.button
+                type="button"
+                onClick={() => go(-1)}
+                disabled={isNavBlocked}
+                aria-label="Previous slide"
+                initial={{ opacity: 0, scale: 0.85 }}
+                animate={{
+                  opacity: isNavBlocked ? 0 : 1,
+                  scale: isNavBlocked ? 0.85 : 1,
+                }}
+                transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                className="pointer-events-auto grid size-10 place-items-center rounded-full bg-slide-fg/15 hover:scale-110 active:scale-95 disabled:pointer-events-none"
+              >
+                <ChevronLeft className="size-5" />
+              </motion.button>
+            ) : (
+              <div className="size-10" aria-hidden />
+            )}
+
             <span className="text-xs font-bold tabular-nums text-slide-fg/60">
               {index + 1} / {SLIDES.length}
             </span>
-            <motion.button
-              type="button"
-              onClick={goNext}
-              disabled={index === last || isNavBlocked}
-              aria-label="Next slide"
-              initial={false}
-              animate={{
-                opacity: index === last || isNavBlocked ? 0 : 1,
-                scale: index === last || isNavBlocked ? 0.85 : 1,
-              }}
-              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-              className="pointer-events-auto grid size-10 place-items-center rounded-full bg-slide-fg/15 hover:scale-110 active:scale-95 disabled:pointer-events-none"
-            >
-              <ChevronRight className="size-5" />
-            </motion.button>
+
+            {!isIntroSlide && index < last ? (
+              <motion.button
+                type="button"
+                onClick={goNext}
+                disabled={isNavBlocked}
+                aria-label="Next slide"
+                initial={{ opacity: 0, scale: 0.85 }}
+                animate={{
+                  opacity: isNavBlocked ? 0 : 1,
+                  scale: isNavBlocked ? 0.85 : 1,
+                }}
+                transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                className="pointer-events-auto grid size-10 place-items-center rounded-full bg-slide-fg/15 hover:scale-110 active:scale-95 disabled:pointer-events-none"
+              >
+                <ChevronRight className="size-5" />
+              </motion.button>
+            ) : (
+              <div className="size-10" aria-hidden />
+            )}
           </nav>
         </div>
       </main>
